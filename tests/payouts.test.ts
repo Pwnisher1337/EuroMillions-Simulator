@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DOMAIN_PAYOUTS, DOMAIN_SUPERSTAR, Sfc32Rng, deriveBlockSeed } from '../src/engine/prng';
+import { DOMAIN_PAYOUTS, Sfc32Rng, deriveBlockSeed } from '../src/engine/prng';
 import { computeTicketCrowdProfile } from '../src/model/crowd';
 import { computeEtfPortfolioValue } from '../src/model/opportunityCost';
 import {
+  SuperStarBlock,
   computeSwissTaxOnSingleWin,
   sampleEmTierBatchGrossAndTax,
   sampleScTierBatchPayout,
@@ -30,7 +31,7 @@ describe('Actuarial Payouts, Swiss Tax, Crowd Dilution & Shadow ETF', () => {
       expect(Math.round(p4 * 20)).toBeCloseTo(p4 * 20, 6);
     }
 
-    const batch4 = sampleScTierBatchPayout(rng, 1, 1000, 1.0, 0);
+    const batch4 = sampleScTierBatchPayout({ masterSeed: 0x99887766, blockId: 0, stream: 14 }, 1, 0, 1000, 1.0, 0);
     expect(batch4).toBeGreaterThanOrEqual(1000 * 450);
     expect(batch4).toBeLessThanOrEqual(1000 * 950);
   });
@@ -43,10 +44,10 @@ describe('Actuarial Payouts, Swiss Tax, Crowd Dilution & Shadow ETF', () => {
     expect(uncommon.fullCrowd).toBeLessThan(0.85);
 
     const rngA = new Sfc32Rng(deriveBlockSeed(0x55443322, 1, DOMAIN_PAYOUTS));
-    const rngB = new Sfc32Rng(deriveBlockSeed(0x55443322, 1, DOMAIN_PAYOUTS));
+    const key = { masterSeed: 0x55443322, blockId: 1, stream: 3 };
 
-    const popBatch = sampleEmTierBatchGrossAndTax(rngA, 3, 100, popular.fullCrowd, popular.ballCrowd);
-    const uncBatch = sampleEmTierBatchGrossAndTax(rngB, 3, 100, uncommon.fullCrowd, uncommon.ballCrowd);
+    const popBatch = sampleEmTierBatchGrossAndTax(key, 3, 0, 100, popular.fullCrowd, popular.ballCrowd);
+    const uncBatch = sampleEmTierBatchGrossAndTax(key, 3, 0, 100, uncommon.fullCrowd, uncommon.ballCrowd);
 
     expect(popBatch.gross).toBeLessThan(uncBatch.gross);
 
@@ -65,12 +66,17 @@ describe('Actuarial Payouts, Swiss Tax, Crowd Dilution & Shadow ETF', () => {
     expect(theoreticalRtp).toBeGreaterThan(0.50);
     expect(theoreticalRtp).toBeLessThan(0.52);
 
-    const rng = new Sfc32Rng(deriveBlockSeed(0x13579bdf, 0, DOMAIN_SUPERSTAR));
-    const draws = 500_000;
+    const block = new SuperStarBlock();
+    const draws = 200_000;
+    const blocks = 50; // rare top prizes make a single block too noisy
     const lines = 4;
-    const res = sampleSuperStarBatch(rng, draws, lines);
-    const spent = draws * lines * 2.0;
-    const simRtp = res.totalWon / spent;
+    let totalWon = 0;
+    for (let b = 0; b < blocks; b++) {
+      block.select(0x13579bdf, b);
+      totalWon += sampleSuperStarBatch(block, 0, draws, lines).totalWon;
+    }
+    const spent = blocks * draws * lines * 2.0;
+    const simRtp = totalWon / spent;
     expect(simRtp).toBeGreaterThan(0.42);
     expect(simRtp).toBeLessThan(0.60);
   });

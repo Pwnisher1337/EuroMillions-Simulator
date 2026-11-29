@@ -14,6 +14,9 @@
 ;;   2128..2272 scHits[36]      (i32)  12 tickets * 3 Swiss 2nd Chance tiers
 ;;   2272..2288 out64[2]        (i64)  Last drawn EM 50-bit mask, SC 50-bit mask
 ;;   2288..2296 out32[2]        (i32)  Last star pair index [0..65], hitTicket [-1..11]
+;;   2304..2436 starMaskLut[66] (u16)  12-bit star bitmask for pair indices 0..65
+;;   2440..2536 outTkMask[12]   (i64)  Last draw random ticket 50-bit main masks
+;;   2536..2584 outTkStar[12]   (i32)  Last draw random ticket star pair indices 0..65
 ;; =============================================================================
 
 (module
@@ -245,6 +248,282 @@
               (local.set $win (i64.and (local.get $win) (i64.sub (local.get $win) (i64.const 1))))
               (br_if $scHitLoop (i64.ne (local.get $win) (i64.const 0)))
             )
+          )
+        )
+
+        (local.set $drawsDone (i32.add (local.get $drawsDone) (i32.const 1)))
+        (br_if $done (i32.ne (local.get $hitTicket) (i32.const -1)))
+        (br $drawLoop)
+      )
+    )
+
+    ;; Persist RNG state and last draw outputs
+    (i32.store offset=1488 (i32.const 0) (local.get $a))
+    (i32.store offset=1492 (i32.const 0) (local.get $b))
+    (i32.store offset=1496 (i32.const 0) (local.get $c))
+    (i32.store offset=1500 (i32.const 0) (local.get $d))
+    (i64.store offset=2272 (i32.const 0) (local.get $mMask))
+    (i64.store offset=2280 (i32.const 0) (local.get $sMask))
+    (i32.store offset=2288 (i32.const 0) (local.get $starIdx))
+    (i32.store offset=2292 (i32.const 0) (local.get $hitTicket))
+
+    (local.get $drawsDone)
+  )
+
+  ;; Draws fresh random tickets (`$ticketCount`, 1..12) on every draw
+  (func (export "runBatchRandom") (param $maxDraws i32) (param $ticketCount i32) (param $stopOnJackpot i32) (result i32)
+    (local $a i32)
+    (local $b i32)
+    (local $c i32)
+    (local $d i32)
+    (local $t i32)
+    (local $n i32)
+    (local $picked i32)
+    (local $drawsDone i32)
+    (local $hitTicket i32)
+    (local $starIdx i32)
+    (local $tIdx i32)
+    (local $tkStarIdx i32)
+    (local $emStarMask i32)
+    (local $tkStarMask i32)
+    (local $mMatch i32)
+    (local $sMatch i32)
+    (local $scMatch i32)
+    (local $tier i32)
+    (local $bit i64)
+    (local $mMask i64)
+    (local $sMask i64)
+    (local $tkMask i64)
+
+    (local.set $a (i32.load offset=1488 (i32.const 0)))
+    (local.set $b (i32.load offset=1492 (i32.const 0)))
+    (local.set $c (i32.load offset=1496 (i32.const 0)))
+    (local.set $d (i32.load offset=1500 (i32.const 0)))
+    (local.set $hitTicket (i32.const -1))
+
+    (block $done
+      (loop $drawLoop
+        (br_if $done (i32.ge_s (local.get $drawsDone) (local.get $maxDraws)))
+
+        ;; 1. Draw 5 distinct EM main balls (0..49)
+        (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+        (local.set $d (i32.add (local.get $d) (i32.const 1)))
+        (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+        (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+        (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+        (local.set $n
+          (i32.wrap_i64
+            (i64.shr_u
+              (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+              (i64.const 32))))
+        (local.set $mMask (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+        (local.set $picked (i32.const 1))
+        (block $emPickDone
+          (loop $emPickLoop
+            (br_if $emPickDone (i32.ge_s (local.get $picked) (i32.const 5)))
+
+            (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+            (local.set $d (i32.add (local.get $d) (i32.const 1)))
+            (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+            (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+            (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+            (local.set $n
+              (i32.wrap_i64
+                (i64.shr_u
+                  (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+                  (i64.const 32))))
+            (local.set $bit (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+            (if (i64.eqz (i64.and (local.get $mMask) (local.get $bit)))
+              (then
+                (local.set $mMask (i64.or (local.get $mMask) (local.get $bit)))
+                (local.set $picked (i32.add (local.get $picked) (i32.const 1)))
+              )
+            )
+            (br $emPickLoop)
+          )
+        )
+
+        ;; 2. Draw EM Lucky Star pair index (0..65)
+        (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+        (local.set $d (i32.add (local.get $d) (i32.const 1)))
+        (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+        (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+        (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+        (local.set $starIdx
+          (i32.wrap_i64
+            (i64.shr_u
+              (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 66))
+              (i64.const 32))))
+        (local.set $emStarMask
+          (i32.load16_u offset=2304 (i32.shl (local.get $starIdx) (i32.const 1))))
+
+        ;; 3. Draw 5 distinct Swiss 2nd Chance balls (0..49)
+        (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+        (local.set $d (i32.add (local.get $d) (i32.const 1)))
+        (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+        (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+        (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+        (local.set $n
+          (i32.wrap_i64
+            (i64.shr_u
+              (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+              (i64.const 32))))
+        (local.set $sMask (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+        (local.set $picked (i32.const 1))
+        (block $scPickDone
+          (loop $scPickLoop
+            (br_if $scPickDone (i32.ge_s (local.get $picked) (i32.const 5)))
+
+            (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+            (local.set $d (i32.add (local.get $d) (i32.const 1)))
+            (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+            (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+            (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+            (local.set $n
+              (i32.wrap_i64
+                (i64.shr_u
+                  (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+                  (i64.const 32))))
+            (local.set $bit (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+            (if (i64.eqz (i64.and (local.get $sMask) (local.get $bit)))
+              (then
+                (local.set $sMask (i64.or (local.get $sMask) (local.get $bit)))
+                (local.set $picked (i32.add (local.get $picked) (i32.const 1)))
+              )
+            )
+            (br $scPickLoop)
+          )
+        )
+
+        ;; 4. Generate and score ticketCount fresh Quick Pick tickets
+        (local.set $tIdx (i32.const 0))
+        (block $tkDone
+          (loop $tkLoop
+            (br_if $tkDone (i32.ge_s (local.get $tIdx) (local.get $ticketCount)))
+
+            ;; 4a. Ticket 5 distinct main balls (0..49)
+            (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+            (local.set $d (i32.add (local.get $d) (i32.const 1)))
+            (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+            (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+            (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+            (local.set $n
+              (i32.wrap_i64
+                (i64.shr_u
+                  (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+                  (i64.const 32))))
+            (local.set $tkMask (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+            (local.set $picked (i32.const 1))
+            (block $tkPickDone
+              (loop $tkPickLoop
+                (br_if $tkPickDone (i32.ge_s (local.get $picked) (i32.const 5)))
+
+                (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+                (local.set $d (i32.add (local.get $d) (i32.const 1)))
+                (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+                (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+                (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+                (local.set $n
+                  (i32.wrap_i64
+                    (i64.shr_u
+                      (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 50))
+                      (i64.const 32))))
+                (local.set $bit (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $n))))
+
+                (if (i64.eqz (i64.and (local.get $tkMask) (local.get $bit)))
+                  (then
+                    (local.set $tkMask (i64.or (local.get $tkMask) (local.get $bit)))
+                    (local.set $picked (i32.add (local.get $picked) (i32.const 1)))
+                  )
+                )
+                (br $tkPickLoop)
+              )
+            )
+
+            ;; 4b. Ticket Lucky Star pair index (0..65)
+            (local.set $t (i32.add (i32.add (local.get $a) (local.get $b)) (local.get $d)))
+            (local.set $d (i32.add (local.get $d) (i32.const 1)))
+            (local.set $a (i32.xor (local.get $b) (i32.shr_u (local.get $b) (i32.const 9))))
+            (local.set $b (i32.add (local.get $c) (i32.shl (local.get $c) (i32.const 3))))
+            (local.set $c (i32.add (i32.rotl (local.get $c) (i32.const 21)) (local.get $t)))
+
+            (local.set $tkStarIdx
+              (i32.wrap_i64
+                (i64.shr_u
+                  (i64.mul (i64.extend_i32_u (local.get $t)) (i64.const 66))
+                  (i64.const 32))))
+            (local.set $tkStarMask
+              (i32.load16_u offset=2304 (i32.shl (local.get $tkStarIdx) (i32.const 1))))
+
+            ;; Persist ticket for final-draw UI display
+            (i64.store offset=2440
+              (i32.shl (local.get $tIdx) (i32.const 3))
+              (local.get $tkMask))
+            (i32.store offset=2536
+              (i32.shl (local.get $tIdx) (i32.const 2))
+              (local.get $tkStarIdx))
+
+            ;; 4c. Score EuroMillions match
+            (local.set $mMatch
+              (i32.wrap_i64
+                (i64.popcnt (i64.and (local.get $mMask) (local.get $tkMask)))))
+            (local.set $sMatch
+              (i32.popcnt (i32.and (local.get $emStarMask) (local.get $tkStarMask))))
+            (local.set $tier
+              (i32.load8_s offset=1456
+                (i32.add (i32.mul (local.get $mMatch) (i32.const 3)) (local.get $sMatch))))
+
+            (if (i32.ge_s (local.get $tier) (i32.const 0))
+              (then
+                (local.set $n
+                  (i32.shl
+                    (i32.add (i32.mul (local.get $tIdx) (i32.const 13)) (local.get $tier))
+                    (i32.const 2)))
+                (i32.store offset=1504
+                  (local.get $n)
+                  (i32.add (i32.load offset=1504 (local.get $n)) (i32.const 1)))
+                (if (i32.and (i32.eqz (local.get $tier)) (i32.ne (local.get $stopOnJackpot) (i32.const 0)))
+                  (then
+                    (if (i32.eq (local.get $hitTicket) (i32.const -1))
+                      (then (local.set $hitTicket (local.get $tIdx)))
+                    )
+                  )
+                )
+              )
+            )
+
+            ;; 4d. Score Swiss 2nd Chance match
+            (local.set $scMatch
+              (i32.wrap_i64
+                (i64.popcnt (i64.and (local.get $sMask) (local.get $tkMask)))))
+            (if (i32.ge_s (local.get $scMatch) (i32.const 3))
+              (then
+                (local.set $n
+                  (i32.shl
+                    (i32.add
+                      (i32.mul (local.get $tIdx) (i32.const 3))
+                      (i32.sub (i32.const 5) (local.get $scMatch)))
+                    (i32.const 2)))
+                (i32.store offset=2128
+                  (local.get $n)
+                  (i32.add (i32.load offset=2128 (local.get $n)) (i32.const 1)))
+              )
+            )
+
+            (local.set $tIdx (i32.add (local.get $tIdx) (i32.const 1)))
+            (br $tkLoop)
           )
         )
 

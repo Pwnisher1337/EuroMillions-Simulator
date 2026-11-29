@@ -7,12 +7,16 @@ import { formatCHF, formatInt } from './format';
 export class TicketDrawerUI {
   private readonly store: SimStore;
   private readonly elGrid = document.getElementById('ticketsGrid')!;
+  private readonly elSectionSub = document.getElementById('ticketsSectionSubText')!;
+  private readonly elRandomEachBadge = document.getElementById('randomEachDrawBadge')!;
   private readonly elClearCustomBtn = document.getElementById('clearCustomBtn') as HTMLButtonElement;
   private readonly elSortBtn = document.getElementById('sortTicketsBtn') as HTMLButtonElement;
   private readonly elDrawerModeBtn = document.getElementById('drawerModeBtn') as HTMLButtonElement;
   private readonly elReturnRateBadge = document.getElementById('returnRateBadge')!;
+  private readonly elSimpleExpandBtn = document.getElementById('simpleTicketsExpandBtn') as HTMLButtonElement;
 
   private mobileGridExpanded = false;
+  private simpleTicketsExpanded = false;
   private uiMode: 'simple' | 'advanced' = 'simple';
 
   constructor(
@@ -36,6 +40,11 @@ export class TicketDrawerUI {
     this.elDrawerModeBtn.addEventListener('click', () => {
       this.mobileGridExpanded = !this.mobileGridExpanded;
       this.applyContainerLayoutClass();
+      this.render();
+    });
+
+    this.elSimpleExpandBtn.addEventListener('click', () => {
+      this.simpleTicketsExpanded = !this.simpleTicketsExpanded;
       this.render();
     });
 
@@ -81,7 +90,12 @@ export class TicketDrawerUI {
   render(): void {
     const isSimple = this.uiMode === 'simple';
     const anyCustom = this.store.tickets.some((tk) => tk.isCustom);
-    this.elClearCustomBtn.classList.toggle('hidden', !anyCustom);
+    this.elRandomEachBadge.textContent = t('randomEachDrawBadge');
+    this.elRandomEachBadge.classList.toggle('hidden', !this.store.randomEachDraw);
+    this.elSectionSub.textContent = this.store.randomEachDraw
+      ? t('ticketsSubRandomEach')
+      : t('ticketsSectionSub');
+    this.elClearCustomBtn.classList.toggle('hidden', !anyCustom || this.store.randomEachDraw);
     this.elSortBtn.classList.toggle('hidden', isSimple);
     this.elReturnRateBadge.classList.toggle('hidden', isSimple);
     this.elDrawerModeBtn.classList.toggle('hidden', isSimple);
@@ -148,8 +162,23 @@ export class TicketDrawerUI {
         ? ''
         : 'min-w-[275px] sm:min-w-0 snap-start';
 
+    const effectiveExpanded = jackpotHit || this.simpleTicketsExpanded;
+    const visibleCount = isSimple && count > 4 && !effectiveExpanded ? 4 : count;
+    const showExpandBtn = isSimple && count > 4 && !jackpotHit;
+    this.elSimpleExpandBtn.classList.toggle('hidden', !showExpandBtn);
+    if (showExpandBtn) {
+      this.elSimpleExpandBtn.textContent = this.simpleTicketsExpanded
+        ? t('ticketShowLessBtn')
+        : t('ticketShowAllBtn', { n: count });
+    }
+
+    const wonPrefix = t('ticketWonPrefix');
+    const customBadgeLabel = t('ticketCustomBadge');
+    const editLabel = t('ticketEditBtn');
+    const bestPrefix = t('ticketBestPrefix');
+
     let html = '';
-    for (let pos = 0; pos < count; pos++) {
+    for (let pos = 0; pos < visibleCount; pos++) {
       const i = displayOrder[pos];
       const tk = this.store.tickets[i];
       const wonVal = wonArr[i];
@@ -168,6 +197,38 @@ export class TicketDrawerUI {
             ? 'bg-indigo-950/25 border-indigo-500/40 hover:border-indigo-400/80'
             : 'bg-navy-950/70 border-slate-800/90 hover:border-slate-700';
 
+      let mCount = 0;
+      let sCount = 0;
+      let scCount = 0;
+      const mainBallsHtml = tk.main
+        .map((num) => {
+          const idx = num - 1;
+          const bit = idx < 25 ? 1 << idx : 1 << (idx - 25);
+          const matchEM = idx < 25 ? (dMainLo & bit) !== 0 : (dMainHi & bit) !== 0;
+          const matchSC = idx < 25 ? (dScLo & bit) !== 0 : (dScHi & bit) !== 0;
+          if (matchEM) mCount++;
+          if (matchSC) scCount++;
+          const bg = matchEM
+            ? 'bg-blue-500 text-white border-blue-300 shadow-sm shadow-blue-500/50'
+            : 'bg-slate-800/90 text-slate-200 border-slate-700';
+          const ring = matchSC
+            ? 'ring-2 ring-rose-500 ring-offset-1 ring-offset-navy-950'
+            : '';
+          return `<span class="w-7 h-7 rounded-full border text-xs font-bold font-mono flex items-center justify-center ${bg} ${ring}">${num}</span>`;
+        })
+        .join('');
+
+      const starBallsHtml = tk.stars
+        .map((st) => {
+          const matchSt = (dStar & (1 << (st - 1))) !== 0;
+          if (matchSt) sCount++;
+          const bg = matchSt
+            ? 'bg-amber-400 text-navy-950 border-amber-200 shadow-sm shadow-amber-400/50'
+            : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+          return `<span class="w-7 h-7 rounded-lg border text-xs font-extrabold font-mono flex items-center justify-center ${bg}">★${st}</span>`;
+        })
+        .join('');
+
       let rankBadge = '';
       if (isWinner) {
         rankBadge =
@@ -179,6 +240,16 @@ export class TicketDrawerUI {
         rankBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[9px] font-bold uppercase tracking-wider text-slate-400">#${rank + 1} Cold</span>`;
       } else if (!isSimple && hasStats && count >= 2) {
         rankBadge = `<span class="px-1.5 py-0.5 rounded bg-navy-900 border border-slate-800 text-[9px] font-mono font-bold text-slate-400">#${rank + 1}</span>`;
+      }
+
+      let simpleLatestMatchBadges = '';
+      if (isSimple && this.store.hasLatestDraw && !this.store.isRunning) {
+        if (!isWinner && (mCount >= 2 || (mCount === 1 && sCount === 2))) {
+          simpleLatestMatchBadges += `<span class="px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-400/45 text-[9px] font-extrabold font-mono text-blue-200">${mCount}+${sCount}★</span>`;
+        }
+        if (scCount >= 3) {
+          simpleLatestMatchBadges += `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/45 text-[9px] font-extrabold font-mono text-rose-200">2nd ${scCount}/5</span>`;
+        }
       }
 
       let crowdPill = '';
@@ -211,24 +282,28 @@ export class TicketDrawerUI {
               ? 'text-rose-300/90'
               : 'text-slate-300';
 
+      const hitsCount = this.store.tkHits[i];
+      const winWord = hitsCount === 1 ? t('ticketWinSingular') : t('ticketWinPlural');
+      const bestHitStr = this.formatTicketBestHit(i);
+
       const statsHtml = isSimple
         ? hasStats
           ? `<div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 font-mono text-[11px]">
-              <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
-              <span class="text-slate-500">${formatInt(this.store.tkHits[i])} ${this.store.tkHits[i] === 1 ? 'win' : 'wins'}</span>
+              <span class="text-slate-400">${wonPrefix} <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
+              <span class="text-slate-500 truncate">${formatInt(hitsCount)} ${winWord} • ${bestPrefix} <strong class="text-slate-300">${bestHitStr}</strong></span>
             </div>`
           : ''
         : `<div class="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1.5 font-mono text-[11px]">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
+              <span class="text-slate-400">${wonPrefix} <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
               <span class="text-slate-500">ROI <strong class="${roiTextCls}">${roi.toFixed(1)}%</strong></span>
             </div>
             <div class="h-1 w-full rounded-full bg-navy-900 overflow-hidden">
               <div class="h-full rounded-full ${barColor}" style="width:${barWidth.toFixed(1)}%"></div>
             </div>
             <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-              <span>${formatInt(this.store.tkHits[i])} ${this.store.tkHits[i] === 1 ? 'win' : 'wins'}</span>
-              <span>Best: <strong class="text-slate-300">${this.formatTicketBestHit(i)}</strong></span>
+              <span>${formatInt(hitsCount)} ${winWord}</span>
+              <span>${bestPrefix} <strong class="text-slate-300">${bestHitStr}</strong></span>
             </div>
           </div>`;
 
@@ -236,41 +311,20 @@ export class TicketDrawerUI {
         <div data-ticket-idx="${i}" class="rounded-xl border p-3 transition ${mobileWidthClass} ${baseCard} ${canEdit ? 'cursor-pointer group' : ''}">
           <div class="flex items-center justify-between mb-2 gap-1">
             <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-              <span class="text-[11px] font-bold uppercase tracking-wider ${isWinner ? 'text-amber-300' : isBest ? 'text-emerald-300' : 'text-slate-300'}">Ticket #${i + 1}</span>
-              ${tk.isCustom ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase tracking-wider text-indigo-300">Custom</span>' : ''}
+              <span class="text-[11px] font-bold uppercase tracking-wider ${isWinner ? 'text-amber-300' : isBest ? 'text-emerald-300' : 'text-slate-300'}">${t('ticketCardTitle', { n: i + 1 })}</span>
+              ${tk.isCustom ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase tracking-wider text-indigo-300">${customBadgeLabel}</span>` : ''}
               ${crowdPill}
               ${rankBadge}
+              ${simpleLatestMatchBadges}
             </div>
-            ${canEdit ? '<span class="text-[10px] font-semibold text-slate-500 group-hover:text-blue-400 transition shrink-0">Edit ✎</span>' : ''}
+            ${canEdit ? `<span class="text-[10px] font-semibold text-slate-500 group-hover:text-blue-400 transition shrink-0">${editLabel}</span>` : ''}
           </div>
           <div class="flex items-center justify-between gap-1">
             <div class="flex items-center gap-1">
-              ${tk.main
-                .map((num) => {
-                  const idx = num - 1;
-                  const bit = idx < 25 ? 1 << idx : 1 << (idx - 25);
-                  const matchEM = idx < 25 ? (dMainLo & bit) !== 0 : (dMainHi & bit) !== 0;
-                  const matchSC = idx < 25 ? (dScLo & bit) !== 0 : (dScHi & bit) !== 0;
-                  const bg = matchEM
-                    ? 'bg-blue-500 text-white border-blue-300 shadow-sm shadow-blue-500/50'
-                    : 'bg-slate-800/90 text-slate-200 border-slate-700';
-                  const ring = matchSC
-                    ? 'ring-2 ring-rose-500 ring-offset-1 ring-offset-navy-950'
-                    : '';
-                  return `<span class="w-7 h-7 rounded-full border text-xs font-bold font-mono flex items-center justify-center ${bg} ${ring}">${num}</span>`;
-                })
-                .join('')}
+              ${mainBallsHtml}
             </div>
             <div class="flex items-center gap-1 pl-1 border-l border-slate-800">
-              ${tk.stars
-                .map((st) => {
-                  const matchSt = (dStar & (1 << (st - 1))) !== 0;
-                  const bg = matchSt
-                    ? 'bg-amber-400 text-navy-950 border-amber-200 shadow-sm shadow-amber-400/50'
-                    : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
-                  return `<span class="w-7 h-7 rounded-lg border text-xs font-extrabold font-mono flex items-center justify-center ${bg}">★${st}</span>`;
-                })
-                .join('')}
+              ${starBallsHtml}
             </div>
           </div>
           ${statsHtml}

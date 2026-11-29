@@ -1,7 +1,13 @@
 import { MATCH_TO_EM_TIER, STAR_MASKS } from './prng';
-import type { BatchResult, SimKernel, Ticket } from './types';
+import type { BatchResult, RandomTicketMask, SimKernel, Ticket } from './types';
 
 const INV_2_32 = 2.3283064365386963e-10;
+
+function popcnt32(v: number): number {
+  v = v - ((v >>> 1) & 0x55555555);
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
 
 /**
  * Pure-JS 32-bit 2D Per-Ticket SWAR Nibble Fallback Kernel.
@@ -16,6 +22,9 @@ export function createJsFallbackKernel(initialSeed?: Uint32Array): SimKernel {
   const starTwoHi = new Uint32Array(66);
   const emHits = new Uint32Array(156); // 12 tickets * 13 EM tiers
   const scHits = new Uint32Array(36);  // 12 tickets * 3 SC tiers
+  const outTkLo = new Uint32Array(12);
+  const outTkHi = new Uint32Array(12);
+  const outTkStar = new Uint16Array(12);
 
   let hasHi = false;
   let sA = initialSeed ? initialSeed[0] >>> 0 : 1;
@@ -243,5 +252,192 @@ export function createJsFallbackKernel(initialSeed?: Uint32Array): SimKernel {
     };
   }
 
-  return { backend: 'js-swar', setSeed, setTickets, runBatch };
+  function runBatchRandom(
+    maxDraws: number,
+    ticketCount: number,
+    stopOnJackpot: boolean
+  ): BatchResult {
+    const count = Math.max(0, Math.min(12, ticketCount | 0));
+    emHits.fill(0);
+    scHits.fill(0);
+
+    let a = sA;
+    let b = sB;
+    let c = sC;
+    let d = sD;
+    let mLo = 0;
+    let mHi = 0;
+    let starIdx = 0;
+    let sLo = 0;
+    let sHi = 0;
+    let drawsDone = 0;
+    let hitTicket = -1;
+
+    for (; drawsDone < maxDraws; ) {
+      // 1. EuroMillions 5 from 50
+      let t = (a + b + d) >>> 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+      let n = (t * 50 * INV_2_32) | 0;
+      let bit = 1 << n;
+      let hm = -(n >>> 5);
+      mLo = bit & ~hm;
+      mHi = bit & hm;
+
+      let picked = 1;
+      while (picked < 5) {
+        t = (a + b + d) >>> 0;
+        d = (d + 1) | 0;
+        a = b ^ (b >>> 9);
+        b = (c + (c << 3)) | 0;
+        c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+        n = (t * 50 * INV_2_32) | 0;
+        bit = 1 << n;
+        hm = -(n >>> 5);
+        if ((((mLo & ~hm) | (mHi & hm)) & bit) === 0) {
+          mLo |= bit & ~hm;
+          mHi |= bit & hm;
+          picked++;
+        }
+      }
+
+      // 2. Lucky Stars via 66-entry LUT
+      t = (a + b + d) >>> 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (((c << 21) | (c >>> 11)) + t) | 0;
+      starIdx = (t * 66 * INV_2_32) | 0;
+      const emStarMask = STAR_MASKS[starIdx];
+
+      // 3. Swiss 2nd Chance 5 from 50
+      t = (a + b + d) >>> 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+      n = (t * 50 * INV_2_32) | 0;
+      bit = 1 << n;
+      hm = -(n >>> 5);
+      sLo = bit & ~hm;
+      sHi = bit & hm;
+
+      picked = 1;
+      while (picked < 5) {
+        t = (a + b + d) >>> 0;
+        d = (d + 1) | 0;
+        a = b ^ (b >>> 9);
+        b = (c + (c << 3)) | 0;
+        c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+        n = (t * 50 * INV_2_32) | 0;
+        bit = 1 << n;
+        hm = -(n >>> 5);
+        if ((((sLo & ~hm) | (sHi & hm)) & bit) === 0) {
+          sLo |= bit & ~hm;
+          sHi |= bit & hm;
+          picked++;
+        }
+      }
+
+      // 4. Generate and score fresh Quick Pick tickets for this draw
+      for (let tIdx = 0; tIdx < count; tIdx++) {
+        t = (a + b + d) >>> 0;
+        d = (d + 1) | 0;
+        a = b ^ (b >>> 9);
+        b = (c + (c << 3)) | 0;
+        c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+        n = (t * 50 * INV_2_32) | 0;
+        bit = 1 << n;
+        hm = -(n >>> 5);
+        let tkLo = bit & ~hm;
+        let tkHi = bit & hm;
+
+        picked = 1;
+        while (picked < 5) {
+          t = (a + b + d) >>> 0;
+          d = (d + 1) | 0;
+          a = b ^ (b >>> 9);
+          b = (c + (c << 3)) | 0;
+          c = (((c << 21) | (c >>> 11)) + t) | 0;
+
+          n = (t * 50 * INV_2_32) | 0;
+          bit = 1 << n;
+          hm = -(n >>> 5);
+          if ((((tkLo & ~hm) | (tkHi & hm)) & bit) === 0) {
+            tkLo |= bit & ~hm;
+            tkHi |= bit & hm;
+            picked++;
+          }
+        }
+
+        t = (a + b + d) >>> 0;
+        d = (d + 1) | 0;
+        a = b ^ (b >>> 9);
+        b = (c + (c << 3)) | 0;
+        c = (((c << 21) | (c >>> 11)) + t) | 0;
+        const tkStarIdx = (t * 66 * INV_2_32) | 0;
+        const tkStarMask = STAR_MASKS[tkStarIdx];
+
+        outTkLo[tIdx] = tkLo;
+        outTkHi[tIdx] = tkHi;
+        outTkStar[tIdx] = tkStarIdx;
+
+        const mMatch = popcnt32(mLo & tkLo) + popcnt32(mHi & tkHi);
+        const sMatch = popcnt32(emStarMask & tkStarMask);
+        const tier = MATCH_TO_EM_TIER[mMatch * 3 + sMatch];
+        if (tier >= 0) {
+          emHits[tIdx * 13 + tier]++;
+          if (tier === 0 && stopOnJackpot && hitTicket === -1) {
+            hitTicket = tIdx;
+          }
+        }
+
+        const scMatch = popcnt32(sLo & tkLo) + popcnt32(sHi & tkHi);
+        if (scMatch >= 3) {
+          scHits[tIdx * 3 + (5 - scMatch)]++;
+        }
+      }
+
+      drawsDone++;
+      if (hitTicket !== -1) break;
+    }
+
+    sA = a >>> 0;
+    sB = b >>> 0;
+    sC = c >>> 0;
+    sD = d >>> 0;
+
+    const randomTickets: RandomTicketMask[] = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const rawLo = outTkLo[i];
+      const rawHi = outTkHi[i];
+      randomTickets[i] = {
+        lo: rawLo & 0x1ffffff,
+        hi: ((rawLo >>> 25) | (rawHi << 7)) & 0x1ffffff,
+        starMask: STAR_MASKS[outTkStar[i]],
+      };
+    }
+
+    return {
+      drawsDone,
+      hitTicket,
+      emHits,
+      scHits,
+      mainLo: mLo & 0x1ffffff,
+      mainHi: ((mLo >>> 25) | (mHi << 7)) & 0x1ffffff,
+      starMask: STAR_MASKS[starIdx],
+      scLo: sLo & 0x1ffffff,
+      scHi: ((sLo >>> 25) | (sHi << 7)) & 0x1ffffff,
+      randomTickets,
+    };
+  }
+
+  return { backend: 'js-swar', setSeed, setTickets, runBatch, runBatchRandom };
 }

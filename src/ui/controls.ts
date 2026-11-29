@@ -20,6 +20,9 @@ export interface ControlsCallbacks {
   onSliderInput(valIndex: number): void;
   onToggleSwissTax(): void;
   onToggleSuperStar(): void;
+  onToggleRandomEachDraw(): void;
+  onToggleAutoNewSeed(): void;
+  onRollSeedOnly(): void;
   onStartPause(): void;
   onStepOne(): void;
   onRunLifetimeInstant(): void;
@@ -64,11 +67,15 @@ export class ControlsUI {
   private readonly elSwissTaxBtn = document.getElementById('swissTaxBtn') as HTMLButtonElement;
   private readonly elTaxRuleSubtext = document.getElementById('taxRuleSubtext')!;
   private readonly elSuperStarBtn = document.getElementById('superStarBtn') as HTMLButtonElement;
+  private readonly elRandomEachDrawBtn = document.getElementById('randomEachDrawBtn') as HTMLButtonElement;
   private readonly elSeedHexDisplay = document.getElementById('seedHexDisplay')!;
+  private readonly elSeedAutoToggleBtn = document.getElementById('seedAutoToggleBtn') as HTMLButtonElement;
+  private readonly elRollSeedOnlyBtn = document.getElementById('rollSeedOnlyBtn') as HTMLButtonElement;
   private readonly elCopyReplayBtn = document.getElementById('copyReplayBtn') as HTMLButtonElement;
 
   private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
   private uiMode: 'simple' | 'advanced' = 'simple';
+  private autoNewSeed = true;
 
   constructor(
     store: SimStore,
@@ -138,12 +145,20 @@ export class ControlsUI {
 
     this.elSwissTaxBtn.addEventListener('click', cb.onToggleSwissTax);
     this.elSuperStarBtn.addEventListener('click', cb.onToggleSuperStar);
+    this.elRandomEachDrawBtn.addEventListener('click', cb.onToggleRandomEachDraw);
     this.elStartPauseBtn.addEventListener('click', cb.onStartPause);
     this.elStepBtn.addEventListener('click', cb.onStepOne);
     this.elLifetimeBtn.addEventListener('click', cb.onRunLifetimeInstant);
     this.elNewTicketsBtn.addEventListener('click', cb.onNewTickets);
     this.elResetBtn.addEventListener('click', cb.onReset);
+    this.elSeedAutoToggleBtn.addEventListener('click', cb.onToggleAutoNewSeed);
+    this.elRollSeedOnlyBtn.addEventListener('click', cb.onRollSeedOnly);
     this.elCopyReplayBtn.addEventListener('click', cb.onCopyReplayLink);
+  }
+
+  setAutoNewSeed(enabled: boolean): void {
+    this.autoNewSeed = enabled;
+    this.renderButtonsAndSeed();
   }
 
   getSpeedSummaryText(): string {
@@ -336,6 +351,16 @@ export class ControlsUI {
     this.elSuperStarBtn.className = ssOn
       ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400/50 text-amber-300 hover:bg-amber-500/30 disabled:opacity-45'
       : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400 hover:text-slate-200 disabled:opacity-45';
+
+    const randOn = this.store.randomEachDraw;
+    this.elRandomEachDrawBtn.disabled = this.store.isRunning;
+    this.elRandomEachDrawBtn.setAttribute('aria-checked', String(randOn));
+    this.elRandomEachDrawBtn.textContent = randOn
+      ? t('randomEachDrawOnBtn')
+      : t('randomEachDrawOffBtn');
+    this.elRandomEachDrawBtn.className = randOn
+      ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer bg-sky-500/20 border-sky-400/50 text-sky-300 hover:bg-sky-500/30 disabled:opacity-45'
+      : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400 hover:text-slate-200 disabled:opacity-45';
   }
 
   renderButtonsAndSeed(): void {
@@ -343,6 +368,19 @@ export class ControlsUI {
 
     const running = this.store.isRunning;
     const completed = this.store.completionReason !== 'none';
+
+    this.elSeedAutoToggleBtn.textContent = this.autoNewSeed
+      ? t('seedAutoPill')
+      : t('seedLockedPill');
+    this.elSeedAutoToggleBtn.title = this.autoNewSeed
+      ? t('seedAutoTitle')
+      : t('seedLockedTitle');
+    this.elSeedAutoToggleBtn.className = this.autoNewSeed
+      ? 'px-2 py-0.5 rounded-md border font-sans font-bold text-[10px] transition cursor-pointer bg-sky-500/15 border-sky-400/40 text-sky-300 hover:bg-sky-500/25'
+      : 'px-2 py-0.5 rounded-md border font-sans font-bold text-[10px] transition cursor-pointer bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25';
+
+    this.elRollSeedOnlyBtn.disabled = running;
+    this.elRollSeedOnlyBtn.title = t('seedRollOnlyTitle');
 
     this.elNewTicketsBtn.disabled = running;
     this.elStepBtn.disabled = running || completed;

@@ -62,6 +62,8 @@ export class WorkerPool {
   private activeBlockSize = BLOCK_SIZE;
   private activeEndBlockExclusive = Infinity;
   private activeStopOnJackpot = true;
+  private activeRandomEachDraw = false;
+  private activeTicketCount = 12;
   private onCommit: CommitBlockCallback | null = null;
 
   constructor(initialTickets: Ticket[]) {
@@ -97,6 +99,8 @@ export class WorkerPool {
     blockSize?: number;
     maxBlocks?: number;
     stopOnJackpot?: boolean;
+    randomEachDraw?: boolean;
+    ticketCount?: number;
     onCommit: CommitBlockCallback;
   }): void {
     if (!this.available) return;
@@ -109,6 +113,8 @@ export class WorkerPool {
         ? Infinity
         : opts.startBlockId + opts.maxBlocks;
     this.activeStopOnJackpot = opts.stopOnJackpot ?? true;
+    this.activeRandomEachDraw = opts.randomEachDraw ?? false;
+    this.activeTicketCount = opts.ticketCount ?? 12;
     this.onCommit = opts.onCommit;
     this.committer.reset(opts.startBlockId);
 
@@ -124,6 +130,8 @@ export class WorkerPool {
             blockId: this.nextDispatchBlock++,
             count: this.activeBlockSize,
             stopOnJackpot: this.activeStopOnJackpot,
+            randomEachDraw: this.activeRandomEachDraw,
+            ticketCount: this.activeTicketCount,
           });
         }
       }
@@ -164,6 +172,8 @@ export class WorkerPool {
         blockId: this.nextDispatchBlock++,
         count: this.activeBlockSize,
         stopOnJackpot: this.activeStopOnJackpot,
+        randomEachDraw: this.activeRandomEachDraw,
+        ticketCount: this.activeTicketCount,
       });
     }
   }

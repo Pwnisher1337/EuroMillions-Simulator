@@ -70,4 +70,19 @@ describe('Setup Slip, Super-Star Count & Replay Codec', () => {
     const hash2 = encodeReplayHash(withoutCustomSs);
     expect(decodeReplayHash(hash2)).toEqual(withoutCustomSs);
   });
+
+  it('round-trips randomEachDraw through URL hash and query parameters', () => {
+    const cfg = {
+      seed: 0x13572468,
+      ticketCount: 5,
+      mode: 'classic' as const,
+      applySwissTax: true,
+      enableSuperStar: false,
+      randomEachDraw: true,
+    };
+    const hash = encodeReplayHash(cfg);
+    expect(decodeReplayHash(hash)).toEqual(cfg);
+
+    expect(decodeReplayHash('?seed=13572468&t=5&mode=classic&rand=1')).toEqual(cfg);
+  });
 });

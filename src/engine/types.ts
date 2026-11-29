@@ -7,6 +7,12 @@ export interface Ticket {
   isCustom: boolean;
 }
 
+export interface RandomTicketMask {
+  lo: number;
+  hi: number;
+  starMask: number;
+}
+
 export interface BatchResult {
   drawsDone: number;
   hitTicket: number;
@@ -17,6 +23,7 @@ export interface BatchResult {
   starMask: number;
   scLo: number;
   scHi: number;
+  randomTickets?: RandomTicketMask[];
 }
 
 export interface SimKernel {
@@ -24,4 +31,5 @@ export interface SimKernel {
   setSeed(seed4: Uint32Array): void;
   setTickets(tickets: Ticket[]): void;
   runBatch(maxDraws: number, stopOnJackpot: boolean): BatchResult;
+  runBatchRandom(maxDraws: number, ticketCount: number, stopOnJackpot: boolean): BatchResult;
 }

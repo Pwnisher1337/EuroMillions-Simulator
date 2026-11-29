@@ -1,9 +1,12 @@
 import './styles.css';
 import { BLOCK_SIZE } from './engine/prng';
+import type { RandomTicketMask } from './engine/types';
 import { WorkerPool } from './engine/workerPool';
 import { type Locale, detectInitialLocale, getLocale, setLocale, t } from './i18n/locales';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
 import { computeEtfPortfolioValue } from './model/opportunityCost';
-import { DRAWS_PER_YEAR, LIFETIME_DRAWS, LIFETIME_YEARS } from './model/tiers';
+import { EM_MEAN, SC_MEAN } from './model/payouts';
+import { DRAWS_PER_YEAR, EM_TIERS, LIFETIME_DRAWS, LIFETIME_YEARS, SC_TIERS } from './model/tiers';
 import type { GameModeId } from './modes/types';
 import { buildReplayUrl, decodeReplayHash, encodeReplayHash, type ReplayConfig } from './share/urlCodec';
 import { SimStore, SPEED_METRICS, type SpeedMetric } from './store';
@@ -15,12 +18,21 @@ import { MilestoneToastFeed, getHistoricalEquivalent } from './ui/milestoneToast
 import { PrizeTablesUI } from './ui/prizeTables';
 import { ReceiptModalUI } from './ui/receiptModal';
 import { ScannerStageUI } from './ui/scannerStage';
+import { SettingsModalUI } from './ui/settingsModal';
 import { SetupWizardUI } from './ui/setupWizard';
 import { SimpleModeUI } from './ui/simpleMode';
-import { isSoundMuted, playBustTone, playJackpotFanfare, playLifetimeChime, setSoundMuted } from './ui/soundEffects';
+import {
+  isSoundMuted,
+  playBustTone,
+  playJackpotFanfare,
+  playLifetimeChime,
+  playSmallWinChime,
+  setSoundMuted,
+} from './ui/soundEffects';
 import { TelemetryUI } from './ui/telemetry';
 import { TicketDrawerUI } from './ui/ticketDrawer';
 import { TicketModalUI } from './ui/ticketModal';
+import { TimelineModalUI } from './ui/timelineView';
 
 detectInitialLocale();
 
@@ -50,10 +62,12 @@ function loadInitialUiMode(): UiMode {
   return 'simple';
 }
 
+let settings = loadSettings();
 let uiMode: UiMode = loadInitialUiMode();
 let inSetupStep = initialReplay === null && uiMode === 'simple';
 
 const store = new SimStore(initialReplay?.seed);
+store.etfAnnualReturn = settings.etfAnnualReturn;
 if (initialReplay) {
   store.gameMode = initialReplay.mode;
   store.applySwissTax = initialReplay.applySwissTax;
@@ -65,22 +79,28 @@ if (initialReplay) {
   if (initialReplay.bankrollStart) store.bankrollStart = initialReplay.bankrollStart;
   if (initialReplay.sniperThreshold) store.sniperThreshold = initialReplay.sniperThreshold;
   store.setTicketCount(initialReplay.ticketCount);
-  if (initialReplay.customTickets) {
+  if (initialReplay.randomEachDraw) {
+    store.setRandomEachDraw(true);
+  } else if (initialReplay.customTickets) {
     store.applyCustomTickets(initialReplay.customTickets);
   }
   store.resetRunState(false);
 } else {
+  store.applySwissTax = settings.applySwissTax;
   store.setTicketCount(3);
 }
 
 const workerPool = new WorkerPool(store.tickets);
 
+const elStatusBadge = document.getElementById('statusBadge')!;
 const elStatusDot = document.getElementById('statusDot')!;
 const elStatusText = document.getElementById('statusText')!;
 const elSpeedBadgeWrap = document.getElementById('speedBadgeWrap')!;
 const elSpeedReadout = document.getElementById('speedReadout')!;
 const elSoundToggleBtn = document.getElementById('soundToggleBtn') as HTMLButtonElement;
+const elSettingsToggleBtn = document.getElementById('settingsToggleBtn') as HTMLButtonElement;
 const elLocaleBtns = document.querySelectorAll<HTMLButtonElement>('#localeSwitcher .locale-btn');
+const elLocaleSelect = document.getElementById('localeSelect') as HTMLSelectElement;
 const elUiModeBtns = document.querySelectorAll<HTMLButtonElement>('#uiModeSwitcher .ui-mode-btn');
 
 const elTicketSetupSection = document.getElementById('ticketSetupSection')!;
@@ -105,9 +125,11 @@ let lastTicketLiveRenderTime = 0;
 let lastEtfLiveRenderTime = 0;
 
 function currentReplayConfig(): ReplayConfig {
-  const customs = store.ticketPool
-    .map((tk, slot) => (tk && tk.isCustom ? { slot, main: tk.main, stars: tk.stars } : null))
-    .filter((x): x is { slot: number; main: number[]; stars: number[] } => x !== null);
+  const customs = store.randomEachDraw
+    ? []
+    : store.ticketPool
+        .map((tk, slot) => (tk && tk.isCustom ? { slot, main: tk.main, stars: tk.stars } : null))
+        .filter((x): x is { slot: number; main: number[]; stars: number[] } => x !== null);
 
   return {
     seed: store.masterSeed,
@@ -118,6 +140,7 @@ function currentReplayConfig(): ReplayConfig {
     superStarCount: store.hasCustomSuperStarCount ? store.superStarCount : undefined,
     bankrollStart: store.gameMode === 'bankroll' ? store.bankrollStart : undefined,
     sniperThreshold: store.gameMode === 'sniper' ? store.sniperThreshold : undefined,
+    ...(store.randomEachDraw ? { randomEachDraw: true } : {}),
     customTickets: customs.length > 0 ? customs : undefined,
   };
 }
@@ -135,16 +158,14 @@ function copyReplayLink(): void {
     navigator.clipboard.writeText(url).catch(() => undefined);
   }
   controlsUI.flashCopiedLink();
+  settingsModalUI.flashCopiedLink();
 }
 
 const milestoneToasts = new MilestoneToastFeed(
   document.getElementById('milestoneToastContainer')!
 );
 const telemetryUI = new TelemetryUI(store);
-const etfPanelUI = new EtfPanelUI(store, (rate) => {
-  store.etfAnnualReturn = rate;
-  etfPanelUI.render();
-});
+const etfPanelUI = new EtfPanelUI(store, (rate) => changeEtfRate(rate));
 const prizeTablesUI = new PrizeTablesUI(store);
 
 const ticketDrawerUI = new TicketDrawerUI(
@@ -175,6 +196,16 @@ const ticketModalUI = new TicketModalUI(
 );
 
 const receiptModalUI = new ReceiptModalUI(copyReplayLink);
+const timelineModalUI = new TimelineModalUI();
+
+function openTimelineModal(): void {
+  timelineModalUI.open({
+    draws: store.totalDraws,
+    years: store.getSimulatedYears(),
+    isSniperCalendar: store.gameMode === 'sniper',
+    ticketCount: store.ticketCount,
+  });
+}
 
 function openReceiptModal(): void {
   const years = store.getSimulatedYears();
@@ -242,28 +273,124 @@ function finishSetupFlow(): void {
   updateAllUI(true);
 }
 
+function computeBatchBestHit(
+  prevEmHits: Float64Array,
+  prevScHits: Float64Array
+): string | null {
+  let bestEm = 99;
+  for (let i = 0; i < store.emHits.length; i++) {
+    if (store.emHits[i] > prevEmHits[i]) {
+      bestEm = i;
+      break;
+    }
+  }
+  let bestSc = 99;
+  for (let i = 0; i < store.scHits.length; i++) {
+    if (store.scHits[i] > prevScHits[i]) {
+      bestSc = i;
+      break;
+    }
+  }
+  if (bestEm >= 99 && bestSc >= 99) return null;
+  if (bestEm < 99 && bestSc < 99) {
+    if (SC_MEAN[bestSc] > EM_MEAN[bestEm]) {
+      return `${SC_TIERS[bestSc].main} (2nd)`;
+    }
+    return `${EM_TIERS[bestEm].main}+${EM_TIERS[bestEm].stars}★`;
+  }
+  if (bestEm < 99) return `${EM_TIERS[bestEm].main}+${EM_TIERS[bestEm].stars}★`;
+  return `${SC_TIERS[bestSc].main} (2nd)`;
+}
+
 function runSimpleBatch(draws: number): void {
   if (store.isRunning) return;
   if (store.completionReason !== 'none' || store.gameMode !== 'classic') {
     store.gameMode = 'classic';
-    resetSimulation(false);
+    resetForNewRun();
   }
   runStartTime = performance.now() - 1;
   drawsAtRunStart = store.totalDraws;
+  const prevSpent = store.totalSpent;
   const prevWon = store.getEffectiveTotalWon();
   const prevDraws = store.totalDraws;
+  const prevEmHits = store.emHits.slice();
+  const prevScHits = store.scHits.slice();
   store.runLocalDraws(draws);
   const done = store.totalDraws - prevDraws;
+  const spentDelta = store.totalSpent - prevSpent;
   const wonDelta = store.getEffectiveTotalWon() - prevWon;
-  simpleModeUI.setLastOutcome(done, wonDelta);
+  const bestHit = computeBatchBestHit(prevEmHits, prevScHits);
+  simpleModeUI.setLastOutcome(done, spentDelta, wonDelta, bestHit);
   updateAllUI(true);
   if (store.completionReason !== 'none') {
     handleModeCompleted();
+  } else if (wonDelta > 0) {
+    playSmallWinChime();
+  }
+}
+
+function toggleRandomEachDraw(): void {
+  if (store.isRunning) return;
+  store.setRandomEachDraw(!store.randomEachDraw);
+  workerPool.setTickets(store.tickets);
+  controlsUI.renderAll();
+  setupWizardUI.render();
+  settingsModalUI.render();
+  updateAllUI(true);
+}
+
+function toggleSwissTax(): void {
+  store.applySwissTax = !store.applySwissTax;
+  settings.applySwissTax = store.applySwissTax;
+  saveSettings(settings);
+  controlsUI.renderToggles();
+  prizeTablesUI.invalidateCache();
+  telemetryUI.resetCache();
+  settingsModalUI.render();
+  updateAllUI(true);
+  scannerStageUI.refreshVictoryTaxView();
+}
+
+function changeEtfRate(rate: number): void {
+  store.etfAnnualReturn = rate;
+  settings.etfAnnualReturn = rate;
+  saveSettings(settings);
+  etfPanelUI.render();
+  settingsModalUI.render();
+  if (uiMode === 'simple') simpleModeUI.render();
+}
+
+function toggleSound(): void {
+  setSoundMuted(!isSoundMuted());
+  updateSoundButton();
+  settingsModalUI.render();
+}
+
+function toggleAutoNewSeed(): void {
+  settings.autoNewSeed = !settings.autoNewSeed;
+  saveSettings(settings);
+  controlsUI.setAutoNewSeed(settings.autoNewSeed);
+  simpleModeUI.setAutoNewSeed(settings.autoNewSeed);
+  simpleModeUI.render();
+  settingsModalUI.render();
+}
+
+function rollSeedOnly(): void {
+  if (store.isRunning) return;
+  simpleModeUI.clearLastOutcome();
+  resetSimulation(true, false);
+}
+
+function resetForNewRun(): void {
+  if (settings.autoNewSeed) {
+    resetSimulation(true, !settings.keepTicketsOnNewSeed);
+  } else {
+    resetSimulation(false, false);
   }
 }
 
 const setupWizardUI = new SetupWizardUI(store, {
-  onSlipChanged() {
+  onSlipConfigChanged() {
     if (store.totalDraws > 0 || store.completionReason !== 'none') {
       simpleModeUI.clearLastOutcome();
       store.resetRunState(false);
@@ -273,6 +400,11 @@ const setupWizardUI = new SetupWizardUI(store, {
     controlsUI.renderAll();
     updateAllUI(true);
   },
+  onSlipDrawsChanged() {
+    simpleModeUI.render();
+    setupWizardUI.render();
+  },
+  onToggleRandomEachDraw: toggleRandomEachDraw,
   onPickNumbers() {
     ticketModalUI.open(0, true);
   },
@@ -294,8 +426,9 @@ const simpleModeUI = new SimpleModeUI(store, {
     resetSimulation(true);
   },
   onReset() {
+    simpleModeUI.resetEtfDismissed();
     simpleModeUI.clearLastOutcome();
-    resetSimulation(false);
+    resetForNewRun();
   },
   onPlaySlipDraws(draws: number) {
     runSimpleBatch(draws);
@@ -313,7 +446,7 @@ const simpleModeUI = new SimpleModeUI(store, {
     }
     if (store.completionReason !== 'none' || store.gameMode !== 'classic') {
       store.gameMode = 'classic';
-      resetSimulation(false);
+      resetForNewRun();
     }
     store.speedMetric = 'warp';
     simpleModeUI.clearLastOutcome();
@@ -325,12 +458,25 @@ const simpleModeUI = new SimpleModeUI(store, {
     setupWizardUI.render();
   },
   onOpenReceipt: openReceiptModal,
+  onOpenTimeline: openTimelineModal,
   onPlayAgain() {
     simpleModeUI.clearLastOutcome();
-    resetSimulation(true);
+    resetForNewRun();
   },
   onSwitchToAdvanced() {
     setUiMode('advanced');
+  },
+  onOpenEtfChart() {
+    setUiMode('advanced');
+    requestAnimationFrame(() => {
+      document
+        .getElementById('etfPanelSection')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  },
+  onToggleRandomEachDraw: toggleRandomEachDraw,
+  onOpenSettings() {
+    settingsModalUI.open();
   },
 });
 
@@ -349,10 +495,77 @@ const hallOfFameUI = new HallOfFameUI((seed, ticketCount, mode) => {
 const scannerStageUI = new ScannerStageUI(
   store,
   () => {
-    resetSimulation(true);
+    resetForNewRun();
     startSimulation();
   },
-  openReceiptModal
+  openReceiptModal,
+  openTimelineModal
+);
+
+const settingsModalUI = new SettingsModalUI(
+  store,
+  () => settings,
+  {
+    onToggleAutoNewSeed: toggleAutoNewSeed,
+    onToggleKeepTicketsOnNewSeed() {
+      settings.keepTicketsOnNewSeed = !settings.keepTicketsOnNewSeed;
+      saveSettings(settings);
+      settingsModalUI.render();
+    },
+    onApplySeed(seed: number) {
+      if (store.isRunning) return;
+      simpleModeUI.clearLastOutcome();
+      store.setMasterSeed(seed, false);
+      workerPool.setTickets(store.tickets);
+      resetUiCaches();
+      applyUiModeLayout();
+      controlsUI.renderAll();
+      setupWizardUI.render();
+      settingsModalUI.render();
+      updateAllUI(true);
+    },
+    onRollSeedOnly: rollSeedOnly,
+    onCopyReplayLink: copyReplayLink,
+    onToggleRandomEachDraw: toggleRandomEachDraw,
+    onToggleSwissTax: toggleSwissTax,
+    onChangeEtfRate: changeEtfRate,
+    onToggleSound: toggleSound,
+    onToggleMilestoneToasts() {
+      settings.showMilestoneToasts = !settings.showMilestoneToasts;
+      saveSettings(settings);
+      if (!settings.showMilestoneToasts) milestoneToasts.reset();
+      settingsModalUI.render();
+    },
+    onToggleSimpleEtfInsight() {
+      settings.showSimpleEtfInsight = !settings.showSimpleEtfInsight;
+      saveSettings(settings);
+      simpleModeUI.setEtfInsightAllowed(settings.showSimpleEtfInsight);
+      simpleModeUI.render();
+      settingsModalUI.render();
+    },
+    onResetDefaults() {
+      settings = { ...DEFAULT_SETTINGS };
+      saveSettings(settings);
+      setSoundMuted(false);
+      updateSoundButton();
+      store.applySwissTax = settings.applySwissTax;
+      store.etfAnnualReturn = settings.etfAnnualReturn;
+      if (store.randomEachDraw && !store.isRunning) {
+        store.setRandomEachDraw(false);
+      }
+      controlsUI.setAutoNewSeed(settings.autoNewSeed);
+      simpleModeUI.setAutoNewSeed(settings.autoNewSeed);
+      simpleModeUI.setEtfInsightAllowed(settings.showSimpleEtfInsight);
+      prizeTablesUI.invalidateCache();
+      telemetryUI.resetCache();
+      controlsUI.renderAll();
+      etfPanelUI.render();
+      setupWizardUI.render();
+      settingsModalUI.render();
+      updateAllUI(true);
+      scannerStageUI.refreshVictoryTaxView();
+    },
+  }
 );
 
 const controlsUI = new ControlsUI(
@@ -410,19 +623,15 @@ const controlsUI = new ControlsUI(
       store.speedIndices[m] = valIndex;
       this.onSpeedChange(m);
     },
-    onToggleSwissTax() {
-      store.applySwissTax = !store.applySwissTax;
-      controlsUI.renderToggles();
-      prizeTablesUI.invalidateCache();
-      telemetryUI.resetCache();
-      updateAllUI(true);
-      scannerStageUI.refreshVictoryTaxView();
-    },
+    onToggleSwissTax: toggleSwissTax,
     onToggleSuperStar() {
       if (store.isRunning) return;
       store.enableSuperStar = !store.enableSuperStar;
       resetSimulation(false);
     },
+    onToggleRandomEachDraw: toggleRandomEachDraw,
+    onToggleAutoNewSeed: toggleAutoNewSeed,
+    onRollSeedOnly: rollSeedOnly,
     onStartPause() {
       if (store.isRunning) stopSimulation(false);
       else startSimulation();
@@ -441,7 +650,7 @@ const controlsUI = new ControlsUI(
       if (store.isRunning || store.gameMode === 'bankroll') return;
       ticketModalUI.close();
       if (store.totalDraws > 0 || store.completionReason !== 'none') {
-        resetSimulation(false);
+        resetForNewRun();
       }
       runStartTime = performance.now() - 1;
       drawsAtRunStart = 0;
@@ -465,10 +674,10 @@ const controlsUI = new ControlsUI(
     },
     onNewTickets() {
       if (store.isRunning) return;
-      resetSimulation(true);
+      resetSimulation(true, true);
     },
     onReset() {
-      resetSimulation(false);
+      resetForNewRun();
     },
     onCopyReplayLink: copyReplayLink,
   }
@@ -478,7 +687,10 @@ function canUseWorkersNow(): boolean {
   return (
     workerPool.available &&
     store.speedMetric === 'warp' &&
+    // Bankroll needs per-draw accounting. Lifetime stops mid-block, and workers
+    // only report hit totals for whole blocks, so both run locally.
     store.gameMode !== 'bankroll' &&
+    store.gameMode !== 'lifetime' &&
     store.drawsInCurrentBlock === 0
   );
 }
@@ -488,6 +700,7 @@ function resetUiCaches(): void {
   telemetryUI.resetCache();
   milestoneToasts.reset();
   scannerStageUI.reset();
+  simpleModeUI.stopConfetti();
 }
 
 function applyUiModeLayout(): void {
@@ -517,8 +730,13 @@ function applyUiModeLayout(): void {
   elTicketsSection.classList.toggle('hidden', showSetup);
   elTicketsSection.classList.toggle('max-w-3xl', showSimple);
   elTicketsSection.classList.toggle('mx-auto', showSimple);
+  elOpenSetupFromTicketsBtn.classList.toggle('hidden', showSimple);
   elOpenSetupFromTicketsBtn.disabled = store.isRunning;
 
+  elStatusBadge.classList.toggle(
+    'hidden',
+    showSetup || (showSimple && !store.isRunning && store.completionReason === 'none')
+  );
   elSpeedBadgeWrap.classList.toggle(
     'hidden',
     showSetup || (showSimple && !store.isRunning)
@@ -543,35 +761,44 @@ function setUiMode(mode: UiMode): void {
   updateAllUI(true);
 }
 
-function resetSimulation(newMasterSeed = false): void {
+function resetSimulation(
+  newMasterSeed = false,
+  regenerateRandomTickets = newMasterSeed
+): void {
   stopSimulation(false);
-  store.resetRunState(newMasterSeed);
+  store.resetRunState(newMasterSeed, regenerateRandomTickets);
   workerPool.setTickets(store.tickets);
   resetUiCaches();
+  applyUiModeLayout();
   controlsUI.renderAll();
   setupWizardUI.render();
+  settingsModalUI.render();
   updateAllUI(true);
 }
 
 function startWorkerWarp(): void {
   if (!workerPool.available) return;
-  const maxBlocks =
-    store.gameMode === 'lifetime'
-      ? Math.max(1, Math.ceil((LIFETIME_DRAWS - store.totalDraws) / BLOCK_SIZE))
-      : Infinity;
-
   workerPool.start({
     masterSeed: store.masterSeed,
     startBlockId: store.currentBlockId,
     blockSize: BLOCK_SIZE,
-    maxBlocks,
-    stopOnJackpot: store.gameMode !== 'lifetime',
+    stopOnJackpot: true,
+    randomEachDraw: store.randomEachDraw,
+    ticketCount: store.ticketCount,
     onCommit(blockId, data) {
       if (!store.isRunning || store.speedMetric !== 'warp') return false;
-      let count = data[2];
-      if (store.gameMode === 'lifetime') {
-        const rem = Math.max(0, LIFETIME_DRAWS - store.totalDraws);
-        if (count > rem) count = rem;
+      const count = data[2];
+      let randomTickets: RandomTicketMask[] | undefined;
+      if (store.randomEachDraw && data.length >= 201 + store.ticketCount * 3) {
+        randomTickets = new Array(store.ticketCount);
+        for (let i = 0; i < store.ticketCount; i++) {
+          const base = 201 + i * 3;
+          randomTickets[i] = {
+            lo: data[base],
+            hi: data[base + 1],
+            starMask: data[base + 2],
+          };
+        }
       }
       store.commitBatchResult({
         blockId,
@@ -586,6 +813,7 @@ function startWorkerWarp(): void {
         scHits: data,
         emOffset: 9,
         scOffset: 165,
+        randomTickets,
       });
       drawsSinceLastCheck += count;
       store.currentBlockId = blockId + 1;
@@ -607,6 +835,9 @@ function handleModeCompleted(): void {
 
   if (store.completionReason === 'jackpot') {
     playJackpotFanfare();
+    if (uiMode === 'simple') {
+      simpleModeUI.launchJackpotConfetti();
+    }
     hallOfFameUI.recordJackpotRun({
       seed: store.masterSeed,
       ticketCount: store.ticketCount,
@@ -631,7 +862,7 @@ function handleModeCompleted(): void {
 function startSimulation(): void {
   ticketModalUI.close();
   if (store.completionReason !== 'none') {
-    resetSimulation(false);
+    resetForNewRun();
   }
   store.isRunning = true;
   const now = performance.now();
@@ -649,6 +880,7 @@ function startSimulation(): void {
   scannerStageUI.setRunningState(true, controlsUI.getSpeedSummaryText());
   simpleModeUI.render();
   ticketDrawerUI.render();
+  settingsModalUI.render();
 
   if (canUseWorkersNow()) {
     startWorkerWarp();
@@ -695,6 +927,7 @@ function stopSimulation(completed = false): void {
     simpleModeUI.render();
     ticketDrawerUI.render();
   }
+  settingsModalUI.render();
 }
 
 function tick(now: number): void {
@@ -782,7 +1015,7 @@ function updateAllUI(fullRedraw = false): void {
     scannerStageUI.updateScanner(true);
   }
 
-  if (store.totalDraws > 0) {
+  if (settings.showMilestoneToasts && store.totalDraws > 0) {
     milestoneToasts.checkYears(store.getSimulatedYears());
   }
 
@@ -802,6 +1035,7 @@ function updateAllUI(fullRedraw = false): void {
 
 function applyLocaleTexts(): void {
   const loc = getLocale();
+  elLocaleSelect.value = loc;
   elLocaleBtns.forEach((btn) => {
     const active = btn.dataset.locale === loc;
     btn.className = active
@@ -823,6 +1057,8 @@ function applyLocaleTexts(): void {
     ['swissTaxTitleText', 'swissTaxTitle'],
     ['superStarTitleText', 'superStarTitle'],
     ['superStarSubText', 'superStarSub'],
+    ['randomEachDrawTitleText', 'randomEachDrawTitle'],
+    ['randomEachDrawSubText', 'randomEachDrawSub'],
     ['seedLabelText', 'seedLabel'],
     ['copyReplayBtn', 'copyLinkBtn'],
     ['stepBtnTitle', 'step1Draw'],
@@ -898,6 +1134,8 @@ function applyLocaleTexts(): void {
     if (m && metricMap[m]) btn.textContent = t(metricMap[m]);
   });
 
+  elSettingsToggleBtn.title = t('settingsBtnTitle');
+  elSettingsToggleBtn.setAttribute('aria-label', t('settingsBtnTitle'));
   applyUiModeLayout();
   controlsUI.renderAll();
   setupWizardUI.render();
@@ -907,6 +1145,11 @@ function applyLocaleTexts(): void {
   etfPanelUI.render();
   ticketDrawerUI.render();
   hallOfFameUI.render();
+  settingsModalUI.render();
+  timelineModalUI.refreshLocale();
+  if (store.completionReason !== 'none') {
+    scannerStageUI.refreshVictoryTaxView();
+  }
 }
 
 function updateSoundButton(): void {
@@ -915,9 +1158,10 @@ function updateSoundButton(): void {
   elSoundToggleBtn.title = m ? 'Sound muted' : 'Sound on';
 }
 
-elSoundToggleBtn.addEventListener('click', () => {
-  setSoundMuted(!isSoundMuted());
-  updateSoundButton();
+elSoundToggleBtn.addEventListener('click', toggleSound);
+
+elSettingsToggleBtn.addEventListener('click', () => {
+  settingsModalUI.open();
 });
 
 elUiModeBtns.forEach((btn) => {
@@ -943,6 +1187,14 @@ elLocaleBtns.forEach((btn) => {
   });
 });
 
+elLocaleSelect.addEventListener('change', () => {
+  const next = elLocaleSelect.value as Locale;
+  if (next) {
+    setLocale(next);
+    applyLocaleTexts();
+  }
+});
+
 // Register lightweight PWA Service Worker (relative path for GitHub Pages subpath safety)
 if (
   typeof navigator !== 'undefined' &&
@@ -956,6 +1208,9 @@ if (
 }
 
 controlsUI.setUiMode(uiMode);
+controlsUI.setAutoNewSeed(settings.autoNewSeed);
+simpleModeUI.setAutoNewSeed(settings.autoNewSeed);
+simpleModeUI.setEtfInsightAllowed(settings.showSimpleEtfInsight);
 ticketDrawerUI.setUiMode(uiMode);
 ticketModalUI.setUiMode(uiMode);
 setupWizardUI.setCanCancel(false);

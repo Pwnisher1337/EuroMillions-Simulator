@@ -82,6 +82,11 @@ export function playJackpotFanfare(): void {
   playTone(1046.5, 0.32, 0.45, 0.1, 'triangle');
 }
 
+export function playSmallWinChime(): void {
+  playTone(587.33, 0.0, 0.09, 0.045, 'sine');
+  playTone(783.99, 0.07, 0.14, 0.05, 'sine');
+}
+
 export function playLifetimeChime(): void {
   playTone(392.0, 0.0, 0.16, 0.05, 'sine');
   playTone(493.88, 0.12, 0.22, 0.055, 'sine');

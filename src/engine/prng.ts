@@ -83,6 +83,13 @@ export function deriveBlockSeed(masterSeed: number, blockId: number, domain = DO
   return new Uint32Array([a >>> 0, b >>> 0, c >>> 0, d >>> 0]);
 }
 
+/** MurmurHash3 finalizer: avalanches a 32-bit word. */
+export function mix32(v: number): number {
+  let z = Math.imul(v ^ (v >>> 16), 0x85ebca6b);
+  z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+  return (z ^ (z >>> 16)) >>> 0;
+}
+
 export class Sfc32Rng {
   private a: number;
   private b: number;
@@ -113,6 +120,16 @@ export class Sfc32Rng {
     this.d = (seed4[3] || 1) >>> 0;
     this.hasSpareNormal = false;
     this.spareNormal = 0;
+  }
+
+  /** Cheap, allocation-free reseed from one hashed key, for random access by position. */
+  setKey(key: number): void {
+    this.a = mix32(key + 0x9e3779b9);
+    this.b = mix32(key + 0x3c6ef372);
+    this.c = mix32(key + 0xdaa66d2b);
+    this.d = 1;
+    this.hasSpareNormal = false;
+    for (let i = 0; i < 4; i++) this.nextUint32();
   }
 
   nextUint32(): number {

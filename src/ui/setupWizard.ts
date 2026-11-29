@@ -4,7 +4,9 @@ import type { SimStore } from '../store';
 export const SLIP_DRAW_OPTIONS = [1, 2, 4, 6, 8, 10] as const;
 
 export interface SetupWizardCallbacks {
-  onSlipChanged(): void;
+  onSlipConfigChanged(): void;
+  onSlipDrawsChanged(): void;
+  onToggleRandomEachDraw(): void;
   onPickNumbers(): void;
   onConfirmPlay(): void;
   onCancel(): void;
@@ -23,8 +25,12 @@ export class SetupWizardUI {
   private readonly elSsNoneBtn = document.getElementById('setupSsNoneBtn') as HTMLButtonElement;
   private readonly elDrawsHeader = document.getElementById('setupDrawsHeaderText')!;
   private readonly elDrawsGrid = document.getElementById('setupDrawsGrid')!;
+  private readonly elRandomEachTitle = document.getElementById('setupRandomEachTitle')!;
+  private readonly elRandomEachSub = document.getElementById('setupRandomEachSub')!;
+  private readonly elRandomEachBtn = document.getElementById('setupRandomEachBtn') as HTMLButtonElement;
   private readonly elTotalLabel = document.getElementById('setupTotalLabelText')!;
   private readonly elTotalDisplay = document.getElementById('setupTotalDisplay')!;
+  private readonly elResetHint = document.getElementById('setupResetHintText')!;
   private readonly elBackBtn = document.getElementById('setupBackBtn') as HTMLButtonElement;
   private readonly elCancelBtn = document.getElementById('setupCancelBtn') as HTMLButtonElement;
   private readonly elPickNumbersBtn = document.getElementById('setupPickNumbersBtn') as HTMLButtonElement;
@@ -49,7 +55,7 @@ export class SetupWizardUI {
         if (this.store.isRunning) return;
         this.store.setTicketCount(i);
         this.render();
-        this.cb.onSlipChanged();
+        this.cb.onSlipConfigChanged();
       });
       this.pickBtns[i - 1] = btn;
       picksFrag.appendChild(btn);
@@ -65,7 +71,7 @@ export class SetupWizardUI {
         if (this.store.isRunning) return;
         this.store.setSuperStarCount(i);
         this.render();
-        this.cb.onSlipChanged();
+        this.cb.onSlipConfigChanged();
       });
       this.ssBtns[i - 1] = btn;
       ssFrag.appendChild(btn);
@@ -76,7 +82,7 @@ export class SetupWizardUI {
       if (this.store.isRunning) return;
       this.store.setSuperStarCount(0);
       this.render();
-      this.cb.onSlipChanged();
+      this.cb.onSlipConfigChanged();
     });
 
     const drawsFrag = document.createDocumentFragment();
@@ -87,7 +93,7 @@ export class SetupWizardUI {
       btn.addEventListener('click', () => {
         this.store.slipDraws = d;
         this.render();
-        this.cb.onSlipChanged();
+        this.cb.onSlipDrawsChanged();
       });
       this.drawBtns[idx] = btn;
       drawsFrag.appendChild(btn);
@@ -96,6 +102,10 @@ export class SetupWizardUI {
 
     this.elBackBtn.addEventListener('click', () => this.cb.onCancel());
     this.elCancelBtn.addEventListener('click', () => this.cb.onCancel());
+    this.elRandomEachBtn.addEventListener('click', () => {
+      if (this.store.isRunning) return;
+      this.cb.onToggleRandomEachDraw();
+    });
     this.elPickNumbersBtn.addEventListener('click', () => this.cb.onPickNumbers());
     this.elConfirmBtn.addEventListener('click', () => this.cb.onConfirmPlay());
   }
@@ -128,6 +138,23 @@ export class SetupWizardUI {
     this.elConfirmBtn.textContent = t('setupStartBtn');
     this.elCancelBtn.textContent = t('setupCancelBtn');
 
+    this.elRandomEachTitle.textContent = t('randomEachDrawTitle');
+    this.elRandomEachSub.textContent = t('randomEachDrawSub');
+    const randOn = this.store.randomEachDraw;
+    this.elRandomEachBtn.setAttribute('aria-checked', String(randOn));
+    this.elRandomEachBtn.textContent = randOn
+      ? t('randomEachDrawOnBtn')
+      : t('randomEachDrawOffBtn');
+    this.elRandomEachBtn.className = randOn
+      ? 'shrink-0 px-3 py-1.5 rounded-xl border text-xs font-extrabold transition cursor-pointer swisslos-choice-active'
+      : 'shrink-0 px-3 py-1.5 rounded-xl border text-xs font-extrabold transition cursor-pointer swisslos-choice';
+
+    const showResetHint = this.canCancel && this.store.totalDraws > 0;
+    this.elResetHint.classList.toggle('hidden', !showResetHint);
+    if (showResetHint) {
+      this.elResetHint.textContent = t('setupResetHint');
+    }
+
     this.elBackBtn.classList.toggle('hidden', !this.canCancel);
     this.elCancelBtn.classList.toggle('hidden', !this.canCancel);
 
@@ -137,19 +164,26 @@ export class SetupWizardUI {
       'min-h-[42px] rounded-xl border text-sm font-bold font-mono transition cursor-pointer swisslos-choice';
 
     for (let i = 0; i < 12; i++) {
-      this.pickBtns[i].className = i + 1 === picks ? activeCls : inactiveCls;
+      const active = i + 1 === picks;
+      this.pickBtns[i].className = active ? activeCls : inactiveCls;
+      this.pickBtns[i].setAttribute('aria-pressed', String(active));
     }
     for (let i = 0; i < 4; i++) {
-      this.ssBtns[i].className = i + 1 === ssCount ? activeCls : inactiveCls;
+      const active = i + 1 === ssCount;
+      this.ssBtns[i].className = active ? activeCls : inactiveCls;
+      this.ssBtns[i].setAttribute('aria-pressed', String(active));
     }
 
-    this.elSsNoneBtn.className =
-      ssCount === 0
-        ? 'w-full py-2.5 px-4 rounded-xl text-sm font-extrabold border transition cursor-pointer swisslos-choice-active'
-        : 'w-full py-2.5 px-4 rounded-xl text-sm font-bold border transition cursor-pointer swisslos-choice';
+    const ssNone = ssCount === 0;
+    this.elSsNoneBtn.setAttribute('aria-pressed', String(ssNone));
+    this.elSsNoneBtn.className = ssNone
+      ? 'w-full py-2.5 px-4 rounded-xl text-sm font-extrabold border transition cursor-pointer swisslos-choice-active'
+      : 'w-full py-2.5 px-4 rounded-xl text-sm font-bold border transition cursor-pointer swisslos-choice';
 
     SLIP_DRAW_OPTIONS.forEach((d, idx) => {
-      this.drawBtns[idx].className = d === draws ? activeCls : inactiveCls;
+      const active = d === draws;
+      this.drawBtns[idx].className = active ? activeCls : inactiveCls;
+      this.drawBtns[idx].setAttribute('aria-pressed', String(active));
     });
   }
 }

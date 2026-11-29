@@ -15,6 +15,7 @@ export interface ReplayConfig {
   superStarCount?: number;
   bankrollStart?: number;
   sniperThreshold?: number;
+  randomEachDraw?: boolean;
   customTickets?: CustomTicketSpec[];
 }
 
@@ -87,6 +88,7 @@ export function encodeReplayHash(cfg: ReplayConfig): string {
   let flags = 0;
   if (cfg.applySwissTax) flags |= 1;
   if (cfg.enableSuperStar) flags |= 2;
+  if (cfg.randomEachDraw) flags |= 0x80;
   let modeParam = 0;
   if (cfg.mode === 'bankroll' && cfg.bankrollStart) {
     flags |= 4;
@@ -144,6 +146,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
     const enableSuperStar = (flags & 2) !== 0;
     const hasModeParam = (flags & 4) !== 0;
     const rawSsCount = (flags >> 3) & 0x0f;
+    const randomEachDraw = (flags & 0x80) !== 0;
     const modeParam = view.getUint32(7, false);
     const customCount = bytes[11];
 
@@ -174,6 +177,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
       applySwissTax,
       enableSuperStar,
       ...(enableSuperStar && rawSsCount > 0 ? { superStarCount: rawSsCount } : {}),
+      ...(randomEachDraw ? { randomEachDraw: true } : {}),
       bankrollStart: mode === 'bankroll' && hasModeParam ? modeParam : undefined,
       sniperThreshold: mode === 'sniper' && hasModeParam ? modeParam * 1_000_000 : undefined,
       customTickets: customTickets.length > 0 ? customTickets : undefined,
@@ -197,6 +201,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
         : 'classic';
       const tax = params.get('tax') !== '0';
       const ss = params.get('ss') === '1';
+      const rand = params.get('rand') === '1';
 
       return {
         seed: parsedSeed || 0x9e3779b9,
@@ -204,6 +209,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
         mode,
         applySwissTax: tax,
         enableSuperStar: ss,
+        ...(rand ? { randomEachDraw: true } : {}),
       };
     }
   }

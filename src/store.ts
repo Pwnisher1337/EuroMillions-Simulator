@@ -1,8 +1,6 @@
 import {
   BLOCK_SIZE,
   DOMAIN_DRAWS,
-  DOMAIN_PAYOUTS,
-  DOMAIN_SUPERSTAR,
   DOMAIN_TICKETS,
   Sfc32Rng,
   arraysToMasks,
@@ -11,15 +9,17 @@ import {
   maskToStarArray,
   masksToMainArray,
 } from './engine/prng';
-import type { Ticket } from './engine/types';
+import type { RandomTicketMask, Ticket } from './engine/types';
 import { createSimKernel } from './engine/wasmKernel';
 import { computeTicketCrowdProfile } from './model/crowd';
 import {
   type JackpotOutcome,
+  SuperStarBlock,
   sampleEmTierBatchGrossAndTax,
   sampleRealisticJackpotOutcome,
   sampleScTierBatchPayout,
   sampleSuperStarBatch,
+  seekPayoutRng,
 } from './model/payouts';
 import { DEFAULT_ETF_ANNUAL_RETURN } from './model/opportunityCost';
 import {
@@ -115,8 +115,9 @@ export class SimStore {
   masterSeed: number;
   readonly localKernel = createSimKernel();
   private ticketRng = new Sfc32Rng();
-  private payoutRng = new Sfc32Rng();
-  private superStarRng = new Sfc32Rng();
+  // Hits already paid in the current block: ticket slot x (13 EM + 3 2nd Chance tiers)
+  private readonly blockHits = new Uint32Array(12 * 16);
+  private readonly superStarBlock = new SuperStarBlock();
 
   // Block-deterministic cursor for local stepping so Warp == Local stream
   currentBlockId = 0;
@@ -128,6 +129,7 @@ export class SimStore {
 
   gameMode: GameModeId = 'classic';
   applySwissTax = true;
+  randomEachDraw = false;
   private _enableSuperStar = false;
   private _customSuperStarCount: number | null = null;
   slipDraws = 1;
@@ -225,6 +227,13 @@ export class SimStore {
     }
   }
 
+  setRandomEachDraw(enabled: boolean): void {
+    this.randomEachDraw = enabled;
+    if (!enabled) {
+      this.syncActiveTicketsToKernel();
+    }
+  }
+
   get costPerDraw(): number {
     return this.ticketCount * TICKET_COST_BASE + this.superStarCount * SUPER_STAR_COST;
   }
@@ -280,8 +289,6 @@ export class SimStore {
 
   private reseedAuxStreams(): void {
     this.ticketRng.setSeed(deriveBlockSeed(this.masterSeed, 0, DOMAIN_TICKETS));
-    this.payoutRng.setSeed(deriveBlockSeed(this.masterSeed, 0, DOMAIN_PAYOUTS));
-    this.superStarRng.setSeed(deriveBlockSeed(this.masterSeed, 0, DOMAIN_SUPERSTAR));
     this.localKernel.setSeed(deriveBlockSeed(this.masterSeed, 0, DOMAIN_DRAWS));
     this.currentBlockId = 0;
     this.drawsInCurrentBlock = 0;
@@ -448,13 +455,18 @@ export class SimStore {
     this.tkBestScTier[slotIdx] = 99;
   }
 
-  resetRunState(newMasterSeed = false): void {
+  resetRunState(
+    newMasterSeed = false,
+    regenerateRandomTickets = newMasterSeed
+  ): void {
     if (newMasterSeed) {
       this.masterSeed = makeRandomMasterSeed();
     }
     this.reseedAuxStreams();
-    if (newMasterSeed) {
+    if (regenerateRandomTickets) {
       this.generateTickets(true);
+    } else {
+      this.syncActiveTicketsToKernel();
     }
 
     this.totalDraws = 0;
@@ -492,7 +504,8 @@ export class SimStore {
 
   /**
    * Commits one batch result from either local kernel or WorkerPool.
-   * Uses block-indexed deterministic payout RNG when blockId is known.
+   * Payouts depend only on the position within the block, never on the batch size.
+   * Without a blockId the batch continues the local cursor.
    */
   commitBatchResult(params: {
     blockId?: number;
@@ -507,6 +520,7 @@ export class SimStore {
     scHits: ArrayLike<number>;
     emOffset?: number;
     scOffset?: number;
+    randomTickets?: RandomTicketMask[];
   }): number {
     const {
       blockId,
@@ -521,14 +535,14 @@ export class SimStore {
       scHits: batchScHits,
       emOffset = 0,
       scOffset = 0,
+      randomTickets,
     } = params;
 
     if (drawsDone <= 0) return 0;
 
-    if (blockId !== undefined) {
-      this.payoutRng.setSeed(deriveBlockSeed(this.masterSeed, blockId, DOMAIN_PAYOUTS));
-      this.superStarRng.setSeed(deriveBlockSeed(this.masterSeed, blockId, DOMAIN_SUPERSTAR));
-    }
+    const block = blockId ?? this.currentBlockId;
+    const firstDraw = this.drawsInCurrentBlock;
+    if (firstDraw === 0) this.blockHits.fill(0);
 
     const prevDraws = this.totalDraws;
     this.totalDraws += drawsDone;
@@ -546,10 +560,10 @@ export class SimStore {
     for (let tIdx = 0; tIdx < this.ticketCount; tIdx++) {
       this.tkDraws[tIdx] += drawsDone;
       this.tkSpent[tIdx] += lineSpend;
-      const fullCrowd = this.tkFullCrowd[tIdx];
-      const mainCrowd = this.tkMainCrowd[tIdx];
-      const ballCrowd = this.tkBallCrowd[tIdx];
-      const sameMainExtra = this.tkSameMainExtra[tIdx];
+      const fullCrowd = this.randomEachDraw ? 1.0 : this.tkFullCrowd[tIdx];
+      const mainCrowd = this.randomEachDraw ? 1.0 : this.tkMainCrowd[tIdx];
+      const ballCrowd = this.randomEachDraw ? 1.0 : this.tkBallCrowd[tIdx];
+      const sameMainExtra = this.randomEachDraw ? 0 : this.tkSameMainExtra[tIdx];
 
       const emBase = emOffset + tIdx * 13;
       for (let t = 0; t < 13; t++) {
@@ -559,9 +573,14 @@ export class SimStore {
           this.tkHits[tIdx] += h;
           if (t < this.tkBestEmTier[tIdx]) this.tkBestEmTier[tIdx] = t;
 
+          const stream = tIdx * 16 + t;
+          const key = { masterSeed: this.masterSeed, blockId: block, stream };
+          const firstHit = this.blockHits[stream];
+          this.blockHits[stream] += h;
+
           if (t === 0) {
             const jpMeta = sampleRealisticJackpotOutcome(
-              this.payoutRng,
+              seekPayoutRng(key, firstHit),
               fullCrowd,
               minPot
             );
@@ -577,8 +596,9 @@ export class SimStore {
               : jpMeta.grossPayout;
           } else {
             const { gross, tax } = sampleEmTierBatchGrossAndTax(
-              this.payoutRng,
+              key,
               t,
+              firstHit,
               h,
               fullCrowd,
               ballCrowd,
@@ -603,9 +623,13 @@ export class SimStore {
           this.tkHits[tIdx] += h;
           if (s < this.tkBestScTier[tIdx]) this.tkBestScTier[tIdx] = s;
 
+          const stream = tIdx * 16 + 13 + s;
+          const firstHit = this.blockHits[stream];
+          this.blockHits[stream] += h;
           const won = sampleScTierBatchPayout(
-            this.payoutRng,
+            { masterSeed: this.masterSeed, blockId: block, stream },
             s,
+            firstHit,
             h,
             mainCrowd,
             sameMainExtra
@@ -619,7 +643,8 @@ export class SimStore {
     }
 
     if (ssCount > 0) {
-      const ss = sampleSuperStarBatch(this.superStarRng, drawsDone, ssCount);
+      this.superStarBlock.select(this.masterSeed, block);
+      const ss = sampleSuperStarBatch(this.superStarBlock, firstDraw, drawsDone, ssCount);
       this.latestSuperStarCode = ss.latestCode;
       for (let t = 0; t < ss.hitsByTier.length; t++) {
         const h = ss.hitsByTier[t];
@@ -633,6 +658,22 @@ export class SimStore {
         for (let i = 0; i < ssCount; i++) {
           this.tkWonGross[i % this.ticketCount] += ss.perTicketWon[i];
         }
+      }
+    }
+
+    if (this.randomEachDraw && randomTickets && randomTickets.length === this.ticketCount) {
+      for (let i = 0; i < this.ticketCount; i++) {
+        const rt = randomTickets[i];
+        const tk: Ticket = {
+          main: masksToMainArray(rt.lo, rt.hi),
+          stars: maskToStarArray(rt.starMask),
+          lo: rt.lo,
+          hi: rt.hi,
+          starMask: rt.starMask,
+          isCustom: false,
+        };
+        this.ticketPool[i] = tk;
+        this.tickets[i] = tk;
       }
     }
 
@@ -706,12 +747,6 @@ export class SimStore {
         this.localKernel.setSeed(
           deriveBlockSeed(this.masterSeed, this.currentBlockId, DOMAIN_DRAWS)
         );
-        this.payoutRng.setSeed(
-          deriveBlockSeed(this.masterSeed, this.currentBlockId, DOMAIN_PAYOUTS)
-        );
-        this.superStarRng.setSeed(
-          deriveBlockSeed(this.masterSeed, this.currentBlockId, DOMAIN_SUPERSTAR)
-        );
       }
 
       const spaceInBlock = BLOCK_SIZE - this.drawsInCurrentBlock;
@@ -720,7 +755,9 @@ export class SimStore {
           ? 1 // Exact single-draw accounting in Bankroll Survival mode
           : Math.min(remaining, spaceInBlock);
 
-      const res = this.localKernel.runBatch(chunkCap, stopOnJackpot);
+      const res = this.randomEachDraw
+        ? this.localKernel.runBatchRandom(chunkCap, this.ticketCount, stopOnJackpot)
+        : this.localKernel.runBatch(chunkCap, stopOnJackpot);
       this.commitBatchResult({
         drawsDone: res.drawsDone,
         hitTicket: res.hitTicket,
@@ -731,6 +768,7 @@ export class SimStore {
         scHi: res.scHi,
         emHits: res.emHits,
         scHits: res.scHits,
+        randomTickets: res.randomTickets,
       });
 
       executedTotal += res.drawsDone;

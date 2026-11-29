@@ -187,4 +187,62 @@ describe('Determinism & Replay Verification', () => {
       enableSuperStar: false,
     });
   });
+
+  it('guarantees bit-for-bit parity between WASM and JS fallback for runBatchRandom', () => {
+    const seeds = [0x11223344, 0xdeadbeef, 0x7f92a1c4];
+    for (const masterSeed of seeds) {
+      for (const blockId of [0, 2]) {
+        for (const ticketCount of [1, 3, 12]) {
+          const seed4 = deriveBlockSeed(masterSeed, blockId, DOMAIN_DRAWS);
+          const wasm = createWasmKernel(seed4);
+          const js = createJsFallbackKernel(seed4);
+
+          const rWasm = wasm.runBatchRandom(5_000, ticketCount, true);
+          const rJs = js.runBatchRandom(5_000, ticketCount, true);
+
+          expect(rWasm.drawsDone).toBe(rJs.drawsDone);
+          expect(rWasm.hitTicket).toBe(rJs.hitTicket);
+          expect(rWasm.mainLo).toBe(rJs.mainLo);
+          expect(rWasm.mainHi).toBe(rJs.mainHi);
+          expect(rWasm.starMask).toBe(rJs.starMask);
+          expect(rWasm.scLo).toBe(rJs.scLo);
+          expect(rWasm.scHi).toBe(rJs.scHi);
+          expect(Array.from(rWasm.emHits)).toEqual(Array.from(rJs.emHits));
+          expect(Array.from(rWasm.scHits)).toEqual(Array.from(rJs.scHits));
+          expect(rWasm.randomTickets).toEqual(rJs.randomTickets);
+        }
+      }
+    }
+  });
+
+  it('regenerates tickets on every draw and keeps block vs chunked execution identical when randomEachDraw is enabled', () => {
+    const seed = 0x5150cafe;
+    const storeA = new SimStore(seed);
+    storeA.setTicketCount(4);
+    storeA.setRandomEachDraw(true);
+
+    storeA.runLocalDraws(1);
+    const snap1 = storeA.tickets.map((t) => `${t.lo}:${t.hi}:${t.starMask}`);
+    storeA.runLocalDraws(1);
+    const snap2 = storeA.tickets.map((t) => `${t.lo}:${t.hi}:${t.starMask}`);
+    expect(snap2).not.toEqual(snap1);
+
+    const storeFull = new SimStore(seed);
+    storeFull.setTicketCount(4);
+    storeFull.setRandomEachDraw(true);
+    storeFull.runLocalDraws(20_000);
+
+    const storeChunked = new SimStore(seed);
+    storeChunked.setTicketCount(4);
+    storeChunked.setRandomEachDraw(true);
+    storeChunked.runLocalDraws(3_456);
+    storeChunked.runLocalDraws(6_544);
+    storeChunked.runLocalDraws(10_000);
+
+    expect(storeChunked.totalDraws).toBe(storeFull.totalDraws);
+    expect(Array.from(storeChunked.emHits)).toEqual(Array.from(storeFull.emHits));
+    expect(Array.from(storeChunked.scHits)).toEqual(Array.from(storeFull.scHits));
+    expect(storeChunked.latestDraw).toEqual(storeFull.latestDraw);
+    expect(storeChunked.tickets).toEqual(storeFull.tickets);
+  });
 });

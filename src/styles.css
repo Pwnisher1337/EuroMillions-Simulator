@@ -231,3 +231,58 @@
   border-color: #f5e4b8;
   box-shadow: 0 4px 12px rgba(213, 178, 99, 0.28);
 }
+
+.swisslos-gold:focus-visible,
+.swisslos-choice:focus-visible,
+.swisslos-choice-active:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+@keyframes ballPop {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.35;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.ball-pop {
+  animation: ballPop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes outcomeFlash {
+  0% {
+    transform: scale(0.985);
+    filter: brightness(1.22);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+.outcome-flash {
+  animation: outcomeFlash 0.26s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jackpot-glow,
+  .orbit-cw,
+  .orbit-ccw,
+  .radar-beam,
+  .sonar-ring,
+  .sonar-ring-delay,
+  .bar-shimmer,
+  .milestone-pop,
+  .toast-enter,
+  .ball-pop,
+  .outcome-flash {
+    animation: none !important;
+  }
+}

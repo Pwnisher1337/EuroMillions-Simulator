@@ -55,12 +55,21 @@
         <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-semibold text-slate-300 transition cursor-pointer" title="Toggle milestone sound effects">
           🔊
         </button>
-        <div id="localeSwitcher" class="inline-flex rounded-xl bg-navy-800 border border-slate-700/70 p-0.5">
+        <button id="settingsToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-semibold text-slate-300 transition cursor-pointer" title="Settings" aria-label="Settings">
+          ⚙️
+        </button>
+        <div id="localeSwitcher" class="hidden sm:inline-flex rounded-xl bg-navy-800 border border-slate-700/70 p-0.5">
           <button type="button" data-locale="en" class="locale-btn px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">EN</button>
           <button type="button" data-locale="de" class="locale-btn px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">DE</button>
           <button type="button" data-locale="fr" class="locale-btn px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">FR</button>
           <button type="button" data-locale="it" class="locale-btn px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">IT</button>
         </div>
+        <select id="localeSelect" aria-label="Language" class="sm:hidden px-2 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-bold text-slate-200 cursor-pointer">
+          <option value="en">EN</option>
+          <option value="de">DE</option>
+          <option value="fr">FR</option>
+          <option value="it">IT</option>
+        </select>
       </div>
     </header>
 
@@ -105,10 +114,18 @@
 
         <!-- Total & Actions -->
         <div class="pt-3 border-t border-blue-400/20 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-blue-400/15">
+            <div class="min-w-0">
+              <div id="setupRandomEachTitle" class="text-xs font-bold text-white">Random numbers every draw</div>
+              <div id="setupRandomEachSub" class="text-[11px] text-blue-200/70 truncate">Fresh Quick Pick for all tickets on each draw</div>
+            </div>
+            <button id="setupRandomEachBtn" type="button" role="switch" aria-checked="false" class="shrink-0 px-3 py-1.5 rounded-xl border text-xs font-extrabold transition cursor-pointer swisslos-choice">OFF</button>
+          </div>
           <div class="flex items-baseline justify-between">
             <span id="setupTotalLabelText" class="text-sm font-semibold text-blue-100/80">Total</span>
             <strong id="setupTotalDisplay" class="text-xl font-extrabold font-mono text-white">CHF 10.50</strong>
           </div>
+          <p id="setupResetHintText" class="hidden text-[11px] text-amber-300/85 text-center"></p>
           <div class="flex flex-col sm:flex-row gap-2">
             <button id="setupCancelBtn" type="button" class="hidden py-3 px-4 rounded-xl swisslos-choice text-sm font-bold border transition cursor-pointer">Cancel</button>
             <button id="setupPickNumbersBtn" type="button" class="flex-1 py-3 px-4 rounded-xl swisslos-choice text-sm font-bold border transition cursor-pointer">Pick Numbers ✎</button>
@@ -122,32 +139,35 @@
     <section id="simpleSimSection" class="hidden max-w-3xl mx-auto space-y-4">
       <!-- Slip Summary & Quick Actions -->
       <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
           <span id="simpleSlipSummaryText" class="text-sm font-bold text-white truncate">3 picks • CHF 10.50 / draw</span>
+          <button id="simpleSeedLockedBtn" type="button" class="hidden shrink-0 px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-bold text-amber-200 transition cursor-pointer">🔒 Seed locked</button>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <button id="simpleChangeTicketsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-bold text-blue-200 transition cursor-pointer">Change Tickets</button>
           <button id="simpleRandomizeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">New Random Numbers</button>
+          <button id="simpleHeaderReceiptBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-xs font-bold text-amber-200 transition cursor-pointer">🧾 <span id="simpleHeaderReceiptText">Receipt</span></button>
           <button id="simpleResetBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">Reset</button>
         </div>
       </div>
 
       <!-- 3 Key Summary Numbers -->
-      <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
         <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
           <div id="simpleSpentLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Spent</div>
-          <div id="simpleSpentVal" class="text-base sm:text-xl font-extrabold font-mono text-white mt-1 truncate">CHF 0</div>
+          <div id="simpleSpentVal" class="text-base sm:text-xl font-extrabold font-mono tabular-nums text-white mt-1 truncate">CHF 0</div>
           <div id="simpleDrawsSub" class="text-[11px] text-slate-500 mt-0.5 truncate">Ready to play</div>
         </div>
         <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
           <div id="simpleWonLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Won</div>
-          <div id="simpleWonVal" class="text-base sm:text-xl font-extrabold font-mono text-emerald-400 mt-1 truncate">CHF 0</div>
-          <div id="simpleTimeSub" class="text-[11px] text-sky-300/80 mt-0.5 truncate">0y 0m 0d</div>
+          <div id="simpleWonVal" class="text-base sm:text-xl font-extrabold font-mono tabular-nums text-emerald-400 mt-1 truncate">CHF 0</div>
+          <div id="simpleWonSub" class="text-[11px] text-slate-400 mt-0.5 truncate">0 wins so far</div>
         </div>
-        <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
+        <div class="col-span-2 sm:col-span-1 rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
           <div id="simpleProfitLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Profit / Loss</div>
-          <div id="simpleNetVal" class="text-base sm:text-xl font-extrabold font-mono text-slate-200 mt-1 truncate">CHF 0</div>
+          <div id="simpleNetVal" class="text-base sm:text-xl font-extrabold font-mono tabular-nums text-slate-200 mt-1 truncate">CHF 0</div>
+          <div id="simpleReturnSub" class="text-[11px] text-slate-400 mt-0.5 truncate"></div>
         </div>
       </div>
 
@@ -162,6 +182,14 @@
           <div id="simpleSlipDrawsRow" class="flex items-center gap-1.5 flex-wrap"></div>
         </div>
 
+        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-blue-400/20">
+          <div class="min-w-0">
+            <div id="simpleRandomEachTitle" class="text-xs font-bold text-white">Random numbers every draw</div>
+            <div id="simpleRandomEachSub" class="text-[11px] text-blue-200/70 truncate">Fresh Quick Pick for all tickets on each draw</div>
+          </div>
+          <button id="simpleRandomEachBtn" type="button" role="switch" aria-checked="false" class="shrink-0 px-3 py-1.5 rounded-xl border text-xs font-extrabold transition cursor-pointer swisslos-choice">OFF</button>
+        </div>
+
         <div class="pt-3 border-t border-blue-400/20 space-y-2">
           <div id="simpleFastForwardLabel" class="text-[11px] font-bold uppercase tracking-wider text-blue-200/70">Fast-Forward Time</div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -170,25 +198,47 @@
             <button id="simpleHuntBtn" type="button" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 border border-blue-400/50 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-900/40 transition cursor-pointer">Until 5+2★ Jackpot ⚡</button>
           </div>
         </div>
+
+        <div id="simpleHuntLiveBox" class="hidden pt-3 border-t border-blue-400/20 space-y-2 scanner-active">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="simpleHuntEraText" class="font-bold text-sky-200 truncate"></span>
+            <span id="simpleHuntClosestText" class="shrink-0 px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 font-mono text-[11px] font-bold text-amber-300"></span>
+          </div>
+          <div class="relative h-2 w-full rounded-full bg-navy-950/90 border border-blue-400/25 overflow-hidden">
+            <div id="simpleHuntProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-blue-500 via-sky-400 to-amber-400 transition-[width] duration-100"></div>
+            <div class="bar-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-blue-200/80">
+            <span id="simpleHuntStatsText">0 draws • 0 yrs</span>
+            <span id="simpleHuntProbText">0.0%</span>
+          </div>
+        </div>
       </div>
 
       <!-- Jackpot Victory Celebration Banner (Simple Mode) -->
-      <div id="simpleJackpotBanner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-400/70 p-4 sm:p-5 shadow-xl space-y-3 jackpot-glow">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-xs font-extrabold uppercase tracking-wider">★ 5+2 Jackpot!</span>
-          <span id="simpleJackpotMeta" class="text-xs font-mono text-amber-200/90"></span>
-        </div>
-        <div id="simpleJackpotAmount" class="text-2xl sm:text-3xl font-black font-mono text-amber-300">CHF 0</div>
-        <div id="simpleJackpotBalls" class="flex items-center gap-1.5 flex-wrap"></div>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="simpleReceiptBtn" type="button" class="py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 border border-slate-600 text-white text-xs font-bold transition cursor-pointer">🧾 Kiosk Receipt</button>
-          <button id="simplePlayAgainBtn" type="button" class="py-2.5 px-3 rounded-xl swisslos-gold text-xs font-extrabold border transition cursor-pointer">Run Another ↻</button>
+      <div id="simpleJackpotBanner" class="hidden relative overflow-hidden rounded-2xl bg-amber-500/15 border border-amber-400/70 p-4 sm:p-5 shadow-xl jackpot-glow">
+        <canvas id="simpleConfettiCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-20"></canvas>
+        <div class="relative z-10 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-xs font-extrabold uppercase tracking-wider">★ 5+2 Jackpot!</span>
+            <span id="simpleJackpotMeta" class="text-xs font-mono tabular-nums text-amber-200/90"></span>
+          </div>
+          <div>
+            <div id="simpleJackpotAmount" class="text-2xl sm:text-3xl font-black font-mono tabular-nums text-amber-300">CHF 0</div>
+            <div id="simpleJackpotTaxNote" class="text-[11px] font-mono text-amber-200/75 mt-0.5"></div>
+          </div>
+          <div id="simpleJackpotBalls" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div id="simpleJackpotTimelineBox"></div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="simpleReceiptBtn" type="button" class="py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 border border-slate-600 text-white text-xs font-bold transition cursor-pointer">🧾 Kiosk Receipt</button>
+            <button id="simplePlayAgainBtn" type="button" class="py-2.5 px-3 rounded-xl swisslos-gold text-xs font-extrabold border transition cursor-pointer">Run Another ↻</button>
+          </div>
         </div>
       </div>
 
       <!-- Last Play Feedback + Latest Draw Balls -->
       <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 shadow-xl space-y-3">
-        <div id="simpleLastOutcomeBanner" class="hidden px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold"></div>
+        <div id="simpleLastOutcomeBanner" aria-live="polite" class="hidden px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold"></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <div id="simpleLatestEmLabel" class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Latest EuroMillions Draw</div>
@@ -209,6 +259,15 @@
         <div id="simpleLatestSsRow" class="hidden pt-2 border-t border-slate-800/80 flex items-center justify-between">
           <span id="simpleLatestSsLabel" class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Latest Super-Star Code</span>
           <span id="simpleLatestSsCode" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 font-mono text-xs font-extrabold tracking-widest text-amber-300">—</span>
+        </div>
+      </div>
+
+      <!-- Shadow ETF Reality Check Insight -->
+      <div id="simpleEtfInsightRow" class="hidden rounded-2xl bg-sky-500/10 border border-sky-400/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <p id="simpleEtfInsightText" class="text-xs text-sky-100 leading-relaxed"></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="simpleEtfChartBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-200 transition cursor-pointer">See chart →</button>
+          <button id="simpleEtfDismissBtn" type="button" class="w-7 h-7 rounded-lg bg-navy-900/70 hover:bg-navy-800 border border-slate-700 text-xs text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" aria-label="Dismiss">✕</button>
         </div>
       </div>
     </section>
@@ -314,16 +373,26 @@
               </div>
               <button id="superStarBtn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400">OFF</button>
             </div>
+
+            <div class="flex items-center justify-between gap-2 bg-navy-950/60 px-3 py-2 rounded-xl border border-slate-800/80">
+              <div class="min-w-0">
+                <div id="randomEachDrawTitleText" class="text-xs font-semibold text-slate-200">Random numbers every draw</div>
+                <div id="randomEachDrawSubText" class="text-[10px] text-slate-400 truncate">Fresh Quick Pick for all tickets on each draw</div>
+              </div>
+              <button id="randomEachDrawBtn" type="button" role="switch" aria-checked="false" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400">OFF</button>
+            </div>
           </div>
         </div>
 
         <!-- Seed Bar + Primary Action Buttons -->
         <div class="space-y-2 pt-1">
-          <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-navy-950/70 border border-slate-800/80 text-[11px] font-mono">
-            <span class="text-slate-400"><span id="seedLabelText">Seed</span>: <strong id="seedHexDisplay" class="text-sky-300">0x00000000</strong></span>
-            <button id="copyReplayBtn" type="button" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/35 text-blue-300 font-sans font-semibold transition cursor-pointer">
-              Copy Replay Link
-            </button>
+          <div class="flex items-center justify-between gap-1.5 px-3 py-1.5 rounded-xl bg-navy-950/70 border border-slate-800/80 text-[11px] font-mono">
+            <span class="text-slate-400 truncate"><span id="seedLabelText">Seed</span>: <strong id="seedHexDisplay" class="text-sky-300">0x00000000</strong></span>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="seedAutoToggleBtn" type="button" class="px-2 py-0.5 rounded-md border font-sans font-bold text-[10px] transition cursor-pointer">↻ Auto</button>
+              <button id="rollSeedOnlyBtn" type="button" class="px-1.5 py-0.5 rounded-md bg-navy-800 hover:bg-navy-700 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-700 text-slate-200 transition cursor-pointer" title="Roll a fresh draw seed while keeping current tickets">🎲</button>
+              <button id="copyReplayBtn" type="button" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/35 text-blue-300 font-sans font-semibold transition cursor-pointer">Copy Replay Link</button>
+            </div>
           </div>
 
           <button id="startPauseBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2 cursor-pointer">
@@ -573,6 +642,8 @@
             </div>
           </div>
 
+          <div id="victoryTimelineBox" class="hidden"></div>
+
           <div class="grid grid-cols-2 gap-2">
             <button id="openReceiptBtn" type="button" class="py-2.5 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-600/80 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
               🧾 <span id="openReceiptBtnText">Kiosk Receipt</span>
@@ -636,6 +707,7 @@
           <p id="ticketsSectionSubText" class="text-xs text-slate-500 mt-0.5">Click any ticket to customize its numbers. Blue matches EuroMillions; red ring matches Swiss 2nd Chance.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <span id="randomEachDrawBadge" class="hidden text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-200">🎲 Random each draw</span>
           <button id="openSetupFromTicketsBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-navy-950 hover:bg-navy-800 border border-slate-700 text-amber-200 transition cursor-pointer">
             Setup Slip
           </button>
@@ -657,6 +729,7 @@
       <div id="ticketsGrid" class="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <!-- Populated by ticketDrawer.ts -->
       </div>
+      <button id="simpleTicketsExpandBtn" type="button" class="hidden w-full py-2 px-3 rounded-xl bg-navy-950/80 hover:bg-navy-800 border border-slate-800 text-xs font-semibold text-blue-200 transition cursor-pointer"></button>
     </section>
 
     <!-- Simple Mode Footer CTA to Switch to Advanced -->
@@ -811,9 +884,7 @@
       <div class="px-4 pt-3.5 pb-2.5 space-y-2.5 border-b border-blue-400/15">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold text-white">
-              Ticket #<span id="modalTicketNum">1</span>
-            </h3>
+            <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold text-white">Ticket #1</h3>
             <span id="modalCustomBadge" class="hidden px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 text-[10px] font-bold uppercase tracking-wider text-blue-200">Custom</span>
           </div>
           <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-lg swisslos-choice flex items-center justify-center text-sm font-bold transition cursor-pointer" aria-label="Close modal">✕</button>
@@ -882,6 +953,175 @@
         <button id="receiptCopyLinkBtn" type="button" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">Copy Replay Link</button>
         <button id="receiptDownloadBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition cursor-pointer">Download PNG</button>
         <button id="receiptShareBtn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-xs font-extrabold text-navy-950 transition cursor-pointer">Share Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Simulator Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitleText">
+    <div class="w-full max-w-lg rounded-2xl bg-navy-900 border border-slate-700/90 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-800 bg-navy-950/70 flex items-center justify-between gap-2">
+        <h3 id="settingsModalTitleText" class="text-base font-extrabold text-white">Simulator Settings</h3>
+        <button id="settingsCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-5">
+        <!-- Section 1: Seed & Run Behavior -->
+        <div class="space-y-2.5">
+          <h4 id="settingsSectionSeedText" class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Seed &amp; Run Behavior</h4>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsAutoSeedTitleText" class="text-xs sm:text-sm font-bold text-slate-100">New seed on each run</div>
+              <div id="settingsAutoSeedSubText" class="text-[11px] text-slate-400 leading-snug">Instant 80y, Reset &amp; new runs use fresh draws. Turn OFF to replay the exact same seed.</div>
+            </div>
+            <button id="settingsAutoSeedBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsKeepTicketsTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Keep current tickets on new runs</div>
+              <div id="settingsKeepTicketsSubText" class="text-[11px] text-slate-400 leading-snug">Only roll a new draw seed; keep your active tickets unchanged.</div>
+            </div>
+            <button id="settingsKeepTicketsBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+
+          <div class="rounded-xl bg-navy-950/75 border border-slate-800/90 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label id="settingsCustomSeedLabelText" for="settingsSeedInput" class="text-xs font-bold text-slate-200">Current Draw Seed (Hex)</label>
+              <button id="settingsCopyLinkBtn" type="button" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/35 text-[11px] font-semibold text-blue-300 transition cursor-pointer">Copy Replay Link</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="settingsSeedInput" type="text" maxlength="10" spellcheck="false" autocomplete="off" class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-navy-900 border border-slate-700 text-xs sm:text-sm font-mono text-sky-300 focus:outline-none focus:border-blue-400 disabled:opacity-45" placeholder="0x7f92a1c4" />
+              <button id="settingsApplySeedBtn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-white transition cursor-pointer">Apply</button>
+              <button id="settingsRollSeedBtn" type="button" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer">🎲 Roll</button>
+            </div>
+            <p id="settingsSeedFeedback" class="hidden text-[11px] font-medium"></p>
+          </div>
+        </div>
+
+        <!-- Section 2: Simulation Rules -->
+        <div class="space-y-2.5">
+          <h4 id="settingsSectionRulesText" class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Simulation Rules</h4>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsRandomEachTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Random numbers every draw</div>
+              <div id="settingsRandomEachSubText" class="text-[11px] text-slate-400 leading-snug">Fresh Quick Pick for all tickets on each draw</div>
+            </div>
+            <button id="settingsRandomEachBtn" type="button" role="switch" aria-checked="false" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">OFF</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsSwissTaxTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Swiss Tax (&gt;CHF 1M)</div>
+              <div id="settingsSwissTaxSubText" class="text-[11px] text-slate-400 leading-snug">BGS: 1M tax-free, ~30% tax on excess</div>
+            </div>
+            <button id="settingsSwissTaxBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsEtfRateTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Shadow ETF Return Rate</div>
+              <div id="settingsEtfRateSubText" class="text-[11px] text-slate-400 leading-snug">Annual real return used for opportunity-cost comparison</div>
+            </div>
+            <div id="settingsEtfRateBtns" class="flex items-center gap-1 shrink-0">
+              <button type="button" data-rate="0.05" class="settings-etf-btn px-2 py-1 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer">5.0%</button>
+              <button type="button" data-rate="0.065" class="settings-etf-btn px-2 py-1 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer">6.5%</button>
+              <button type="button" data-rate="0.08" class="settings-etf-btn px-2 py-1 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer">8.0%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Interface & Feedback -->
+        <div class="space-y-2.5">
+          <h4 id="settingsSectionUiText" class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Interface &amp; Feedback</h4>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsSoundTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Sound Effects</div>
+              <div id="settingsSoundSubText" class="text-[11px] text-slate-400 leading-snug">Play win chimes, milestone tones &amp; jackpot fanfare</div>
+            </div>
+            <button id="settingsSoundBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsToastsTitleText" class="text-xs sm:text-sm font-bold text-slate-100">Historical Milestone Toasts</div>
+              <div id="settingsToastsSubText" class="text-[11px] text-slate-400 leading-snug">Show timeline callouts (80 yrs, Rütlischwur, Great Pyramid…)</div>
+            </div>
+            <button id="settingsToastsBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl bg-navy-950/75 border border-slate-800/90 px-3.5 py-2.5">
+            <div class="min-w-0">
+              <div id="settingsSimpleEtfTitleText" class="text-xs sm:text-sm font-bold text-slate-100">ETF Reality Check (Simple Mode)</div>
+              <div id="settingsSimpleEtfSubText" class="text-[11px] text-slate-400 leading-snug">Show 1-line ETF comparison banner after 1+ simulated year</div>
+            </div>
+            <button id="settingsSimpleEtfBtn" type="button" role="switch" aria-checked="true" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition cursor-pointer">ON</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-navy-950/70 flex items-center justify-between gap-2">
+        <button id="settingsResetDefaultsBtn" type="button" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer">Reset Defaults</button>
+        <button id="settingsDoneBtn" type="button" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white transition cursor-pointer">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jackpot Time Perspective Modal -->
+  <div id="timelineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="timelineModalTitle">
+    <div class="w-full max-w-2xl rounded-2xl bg-navy-900 border border-amber-400/35 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-800 bg-navy-950/80 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="timelineModalTitle" class="text-base sm:text-lg font-extrabold text-amber-200 truncate">Jackpot Time Perspective</h3>
+          <p id="timelineModalSubtitle" class="text-xs font-mono text-slate-400 truncate"></p>
+        </div>
+        <button id="timelineCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0" aria-label="Close timeline">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- 3 Absurdity KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="rounded-xl bg-navy-950/80 border border-amber-400/30 p-3">
+            <div id="tlKpiStartedLabel" class="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">If You Started Backward</div>
+            <div id="tlKpiStartedVal" class="text-sm sm:text-base font-extrabold font-mono text-white mt-0.5 truncate">—</div>
+            <div id="tlKpiStartedSub" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">—</div>
+          </div>
+          <div class="rounded-xl bg-navy-950/80 border border-sky-400/30 p-3">
+            <div id="tlKpiLifetimesLabel" class="text-[10px] font-bold uppercase tracking-wider text-sky-300/90">Human Lifetimes (80y)</div>
+            <div id="tlKpiLifetimesVal" class="text-sm sm:text-base font-extrabold font-mono text-sky-200 mt-0.5 truncate">—</div>
+            <div id="tlKpiLifetimesSub" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">—</div>
+          </div>
+          <div class="rounded-xl bg-navy-950/80 border border-cyan-400/30 p-3">
+            <div id="tlKpiHistoryLabel" class="text-[10px] font-bold uppercase tracking-wider text-cyan-300/90">Recorded History Share</div>
+            <div id="tlKpiHistoryVal" class="text-sm sm:text-base font-extrabold font-mono text-cyan-200 mt-0.5 truncate">—</div>
+            <div id="tlKpiHistorySub" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">5,200 yrs of human writing</div>
+          </div>
+        </div>
+
+        <!-- Scale Toggle & Interactive SVG Ruler -->
+        <div class="rounded-xl bg-navy-950/80 border border-slate-800 p-3.5 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1.5">
+              <button id="tlScaleLinearBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer">True Scale (Linear)</button>
+              <button id="tlScaleLogBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">Log Scale (Eras)</button>
+            </div>
+          </div>
+          <p id="tlScaleNote" class="text-[11px] text-slate-400 leading-snug"></p>
+          <div id="timelineChartWrap" class="pt-1"></div>
+        </div>
+
+        <!-- Chronological Event Ledger -->
+        <div class="space-y-2">
+          <h4 id="tlLedgerTitle" class="text-xs font-bold uppercase tracking-wider text-slate-300">Historical &amp; Geological Timeline</h4>
+          <div id="timelineLedger" class="space-y-2 max-h-[38vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-800 bg-navy-950/70 flex justify-end">
+        <button id="timelineFooterCloseBtn" type="button" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white transition cursor-pointer">Close</button>
       </div>
     </div>
   </div>

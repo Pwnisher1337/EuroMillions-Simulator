@@ -1,7 +1,6 @@
 import { arraysToMasks } from '../engine/prng';
 import { t } from '../i18n/locales';
 import { computeTicketCrowdProfile } from '../model/crowd';
-import { TICKET_COST_BASE } from '../model/tiers';
 import type { SimStore } from '../store';
 
 export class TicketModalUI {
@@ -10,7 +9,7 @@ export class TicketModalUI {
   private readonly onFinishSetup: () => void;
 
   private readonly elModal = document.getElementById('ticketModal')!;
-  private readonly elTicketNum = document.getElementById('modalTicketNum')!;
+  private readonly elTitle = document.getElementById('modalTitle')!;
   private readonly elCustomBadge = document.getElementById('modalCustomBadge')!;
   private readonly elCloseBtn = document.getElementById('modalCloseBtn')!;
   private readonly elTabs = document.getElementById('modalTicketTabs')!;
@@ -281,7 +280,11 @@ export class TicketModalUI {
       isCustom: true,
     };
     if (changed) this.store.resetSingleTicketStats(slotIdx);
-    this.store.syncActiveTicketsToKernel();
+    if (this.store.randomEachDraw) {
+      this.store.setRandomEachDraw(false);
+    } else {
+      this.store.syncActiveTicketsToKernel();
+    }
     this.modalDirty = false;
     this.onTicketUpdated();
     return true;
@@ -290,8 +293,10 @@ export class TicketModalUI {
   private render(): void {
     if (this.editingTicketIdx < 0) return;
     const cur = this.store.ticketPool[this.editingTicketIdx]!;
-    this.elTicketNum.textContent = String(this.editingTicketIdx + 1);
+    this.elTitle.textContent = t('ticketCardTitle', { n: this.editingTicketIdx + 1 });
+    this.elCustomBadge.textContent = t('ticketCustomBadge');
     this.elCustomBadge.classList.toggle('hidden', !cur.isCustom);
+    this.elUnpinBtn.textContent = t('pickerResetRandomBtn');
     this.elUnpinBtn.classList.toggle('hidden', !cur.isCustom);
 
     const count = this.store.ticketCount;
@@ -308,7 +313,7 @@ export class TicketModalUI {
         : isCust
           ? 'bg-sky-300/60 hover:bg-sky-200/80'
           : 'bg-white/25 hover:bg-white/45';
-      tabsHtml += `<button type="button" data-modal-tab="${i}" title="Ticket #${i + 1}" class="h-1.5 flex-1 rounded-full transition cursor-pointer ${cls}"></button>`;
+      tabsHtml += `<button type="button" data-modal-tab="${i}" title="${t('ticketCardTitle', { n: i + 1 })}" class="h-1.5 flex-1 rounded-full transition cursor-pointer ${cls}"></button>`;
     }
     this.elTabs.innerHTML = tabsHtml;
 
@@ -320,8 +325,15 @@ export class TicketModalUI {
     this.elStarCount.textContent = t('pickerStarsCount', { n: this.draftStars.size });
 
     const pickWord = count === 1 ? t('ticketSingular') : t('ticketsPlural');
-    this.elPicksSummary.textContent = t('pickerSummaryLine', { n: count, picks: pickWord });
-    this.elTotalCostSummary.textContent = `CHF ${(count * TICKET_COST_BASE).toFixed(2)}`;
+    this.elPicksSummary.textContent =
+      this.store.superStarCount > 0
+        ? t('pickerSummaryWithSs', {
+            n: count,
+            picks: pickWord,
+            ss: this.store.superStarCount,
+          })
+        : t('pickerSummaryLine', { n: count, picks: pickWord });
+    this.elTotalCostSummary.textContent = `CHF ${this.store.costPerDraw.toFixed(2)}`;
 
     this.elCancelBtn.textContent = t('setupCancelBtn');
     this.elSaveBtn.textContent = this.fromSetupWizard
@@ -374,21 +386,29 @@ export class TicketModalUI {
       const remM = 5 - this.draftMain.size;
       const remS = 2 - this.draftStars.size;
       const parts: string[] = [];
-      if (remM > 0) parts.push(`${remM} more main`);
-      if (remS > 0) parts.push(`${remS} more Star${remS === 1 ? '' : 's'}`);
+      if (remM > 0) parts.push(t('pickerSelectMoreMain', { n: remM }));
+      if (remS > 0) {
+        parts.push(
+          remS === 1
+            ? t('pickerSelectMoreStar', { n: remS })
+            : t('pickerSelectMoreStars', { n: remS })
+        );
+      }
       this.elValidationMsg.className = 'text-xs text-blue-200/80';
-      this.elValidationMsg.textContent = `Select ${parts.join(' and ')}.`;
+      this.elValidationMsg.textContent = t('pickerSelectPrompt', {
+        parts: parts.join(' + '),
+      });
       this.elCrowdBadge.classList.add('hidden');
       this.elSaveBtn.disabled = true;
     } else if (dupIdx !== -1) {
       this.elValidationMsg.className = 'text-xs font-semibold text-rose-300';
-      this.elValidationMsg.textContent = `Identical to Ticket #${dupIdx + 1} — each ticket must be distinct.`;
+      this.elValidationMsg.textContent = t('pickerDuplicateErr', { n: dupIdx + 1 });
       this.elCrowdBadge.classList.add('hidden');
       this.elSaveBtn.disabled = true;
     } else if (this.uiMode === 'simple') {
       this.elCrowdBadge.classList.add('hidden');
       this.elValidationMsg.className = 'text-xs text-emerald-300';
-      this.elValidationMsg.textContent = 'Ticket ready — 5 numbers + 2 Lucky Stars.';
+      this.elValidationMsg.textContent = t('pickerReadyMsg');
       this.elSaveBtn.disabled = false;
     } else {
       const { fullCrowd } = computeTicketCrowdProfile(sortedMain, sortedStars);

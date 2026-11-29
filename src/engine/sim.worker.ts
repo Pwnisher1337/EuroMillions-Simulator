@@ -13,6 +13,8 @@ export type WorkerInMessage =
       blockId: number;
       count: number;
       stopOnJackpot: boolean;
+      randomEachDraw?: boolean;
+      ticketCount?: number;
     };
 
 const kernel = createSimKernel();
@@ -29,10 +31,14 @@ self.onmessage = (event: MessageEvent<WorkerInMessage>) => {
   } else if (msg.type === 'batch') {
     if (msg.epoch !== activeEpoch) return;
     kernel.setSeed(deriveBlockSeed(msg.masterSeed, msg.blockId, DOMAIN_DRAWS));
-    const res = kernel.runBatch(msg.count, msg.stopOnJackpot);
+    const tkCount = Math.max(1, Math.min(12, msg.ticketCount ?? 12));
+    const res = msg.randomEachDraw
+      ? kernel.runBatchRandom(msg.count, tkCount, msg.stopOnJackpot)
+      : kernel.runBatch(msg.count, msg.stopOnJackpot);
     if (msg.epoch !== activeEpoch) return;
 
-    const out = new Int32Array(201); // 9 header + 156 EM + 36 SC
+    const rTickets = msg.randomEachDraw && res.randomTickets ? res.randomTickets : null;
+    const out = new Int32Array(201 + (rTickets ? rTickets.length * 3 : 0)); // 9 header + 156 EM + 36 SC + optional randomTickets
     out[0] = msg.epoch;
     out[1] = msg.blockId;
     out[2] = res.drawsDone;
@@ -44,6 +50,14 @@ self.onmessage = (event: MessageEvent<WorkerInMessage>) => {
     out[8] = res.scHi;
     out.set(res.emHits, 9);
     out.set(res.scHits, 165);
+    if (rTickets) {
+      for (let i = 0; i < rTickets.length; i++) {
+        const base = 201 + i * 3;
+        out[base] = rTickets[i].lo;
+        out[base + 1] = rTickets[i].hi;
+        out[base + 2] = rTickets[i].starMask;
+      }
+    }
     self.postMessage(out, [out.buffer]);
   }
 };
