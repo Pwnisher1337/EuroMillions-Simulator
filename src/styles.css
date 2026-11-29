@@ -196,3 +196,38 @@
 .toast-enter {
   animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+.swisslos-card {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 78%, rgba(251, 191, 36, 0.08), transparent 48%),
+    linear-gradient(180deg, #071952 0%, #040d33 100%);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+}
+
+.swisslos-gold {
+  background: linear-gradient(180deg, #eed592 0%, #d5b263 100%);
+  color: #071033;
+  border-color: #f3dfaa;
+  box-shadow: 0 4px 14px rgba(213, 178, 99, 0.26);
+}
+.swisslos-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.swisslos-choice {
+  background: rgba(6, 18, 62, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+}
+.swisslos-choice:hover:not(:disabled) {
+  background: rgba(16, 36, 98, 0.92);
+  border-color: rgba(191, 219, 254, 0.45);
+}
+
+.swisslos-choice-active {
+  background: linear-gradient(180deg, #eed592 0%, #d5b263 100%);
+  color: #071033;
+  border-color: #f5e4b8;
+  box-shadow: 0 4px 12px rgba(213, 178, 99, 0.28);
+}

@@ -473,6 +473,7 @@ export class ScannerStageUI {
   private launchVictoryConfetti(): void {
     if (this.confettiRaf) cancelAnimationFrame(this.confettiRaf);
     const rect = this.elWinStagePanel.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.elConfettiCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
     this.elConfettiCanvas.height = Math.max(1, Math.floor(rect.height * dpr));

@@ -39,13 +39,17 @@
         </div>
       </div>
 
-      <!-- Status, Speed, Sound & Language Switcher -->
+      <!-- Status, UI Mode, Speed, Sound & Language Switcher -->
       <div class="flex items-center gap-2 flex-wrap">
+        <div id="uiModeSwitcher" class="inline-flex rounded-xl bg-navy-800 border border-slate-700/80 p-0.5 shadow-sm">
+          <button type="button" data-ui-mode="simple" class="ui-mode-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">Simple</button>
+          <button type="button" data-ui-mode="advanced" class="ui-mode-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">Advanced</button>
+        </div>
         <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-semibold text-slate-300">
           <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
           <span id="statusText">Ready</span>
         </div>
-        <div class="px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-mono text-slate-300">
+        <div id="speedBadgeWrap" class="px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-mono text-slate-300">
           <span id="speedReadout">0</span> <span id="speedUnitReadout" class="text-slate-500">draws/s</span>
         </div>
         <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-semibold text-slate-300 transition cursor-pointer" title="Toggle milestone sound effects">
@@ -60,8 +64,157 @@
       </div>
     </header>
 
+    <!-- Swisslos-Style Starting Ticket Slip Setup -->
+    <section id="ticketSetupSection" class="hidden max-w-md mx-auto">
+      <div class="swisslos-card rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="setupBackBtn" type="button" class="hidden w-9 h-9 rounded-xl swisslos-choice flex items-center justify-center text-base font-bold transition cursor-pointer shrink-0" aria-label="Back">&lt;</button>
+            <div class="min-w-0">
+              <h2 id="setupHeadingText" class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Choose Your Tickets</h2>
+              <p id="setupSubheadingText" class="text-xs text-blue-200/75 truncate">Official Swisslos rules • Includes Swiss 2nd Chance</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-400/30 text-[11px] font-mono font-bold text-blue-200 shrink-0">18+</span>
+        </div>
+
+        <!-- EuroMillions Picks (1-12) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between text-sm">
+            <span id="setupPicksHeaderText" class="font-bold text-white">EuroMillions picks: 3× CHF 3.50</span>
+          </div>
+          <div id="setupPicksGrid" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- Super-Star (0-4) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between text-sm">
+            <span id="setupSsHeaderText" class="font-bold text-white">Super-Star: 0× CHF 2.00</span>
+          </div>
+          <div id="setupSsGrid" class="grid grid-cols-4 gap-2"></div>
+          <button id="setupSsNoneBtn" type="button" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold border transition cursor-pointer">Select none</button>
+        </div>
+
+        <!-- Number of Draws -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between text-sm">
+            <span id="setupDrawsHeaderText" class="font-bold text-white">Number of draws: 1× CHF 10.50</span>
+          </div>
+          <div id="setupDrawsGrid" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- Total & Actions -->
+        <div class="pt-3 border-t border-blue-400/20 space-y-3">
+          <div class="flex items-baseline justify-between">
+            <span id="setupTotalLabelText" class="text-sm font-semibold text-blue-100/80">Total</span>
+            <strong id="setupTotalDisplay" class="text-xl font-extrabold font-mono text-white">CHF 10.50</strong>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button id="setupCancelBtn" type="button" class="hidden py-3 px-4 rounded-xl swisslos-choice text-sm font-bold border transition cursor-pointer">Cancel</button>
+            <button id="setupPickNumbersBtn" type="button" class="flex-1 py-3 px-4 rounded-xl swisslos-choice text-sm font-bold border transition cursor-pointer">Pick Numbers ✎</button>
+            <button id="setupConfirmBtn" type="button" class="flex-1 py-3 px-4 rounded-xl swisslos-gold text-sm font-extrabold border transition cursor-pointer">Next — Play</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simple Mode Simulator -->
+    <section id="simpleSimSection" class="hidden max-w-3xl mx-auto space-y-4">
+      <!-- Slip Summary & Quick Actions -->
+      <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="simpleSlipSummaryText" class="text-sm font-bold text-white truncate">3 picks • CHF 10.50 / draw</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="simpleChangeTicketsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-bold text-blue-200 transition cursor-pointer">Change Tickets</button>
+          <button id="simpleRandomizeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">New Random Numbers</button>
+          <button id="simpleResetBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">Reset</button>
+        </div>
+      </div>
+
+      <!-- 3 Key Summary Numbers -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
+          <div id="simpleSpentLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Spent</div>
+          <div id="simpleSpentVal" class="text-base sm:text-xl font-extrabold font-mono text-white mt-1 truncate">CHF 0</div>
+          <div id="simpleDrawsSub" class="text-[11px] text-slate-500 mt-0.5 truncate">Ready to play</div>
+        </div>
+        <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
+          <div id="simpleWonLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Won</div>
+          <div id="simpleWonVal" class="text-base sm:text-xl font-extrabold font-mono text-emerald-400 mt-1 truncate">CHF 0</div>
+          <div id="simpleTimeSub" class="text-[11px] text-sky-300/80 mt-0.5 truncate">0y 0m 0d</div>
+        </div>
+        <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-3.5 sm:p-4 shadow-lg">
+          <div id="simpleProfitLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Profit / Loss</div>
+          <div id="simpleNetVal" class="text-base sm:text-xl font-extrabold font-mono text-slate-200 mt-1 truncate">CHF 0</div>
+        </div>
+      </div>
+
+      <!-- Play & Fast-Forward Card -->
+      <div class="swisslos-card rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+        <button id="simplePlaySlipBtn" type="button" class="w-full py-3.5 px-5 rounded-xl swisslos-gold text-base font-extrabold border transition cursor-pointer flex items-center justify-center gap-2">
+          Play 1 Draw • CHF 10.50
+        </button>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="simpleDrawsCountLabel" class="text-xs font-semibold text-blue-200/80">Draws per play:</span>
+          <div id="simpleSlipDrawsRow" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+
+        <div class="pt-3 border-t border-blue-400/20 space-y-2">
+          <div id="simpleFastForwardLabel" class="text-[11px] font-bold uppercase tracking-wider text-blue-200/70">Fast-Forward Time</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button id="simple1YearBtn" type="button" class="py-2.5 px-3 rounded-xl swisslos-choice text-xs sm:text-sm font-bold border transition cursor-pointer">+1 Year</button>
+            <button id="simple80YearsBtn" type="button" class="py-2.5 px-3 rounded-xl swisslos-choice text-xs sm:text-sm font-bold border transition cursor-pointer">+80 Years</button>
+            <button id="simpleHuntBtn" type="button" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 border border-blue-400/50 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-900/40 transition cursor-pointer">Until 5+2★ Jackpot ⚡</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Jackpot Victory Celebration Banner (Simple Mode) -->
+      <div id="simpleJackpotBanner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-400/70 p-4 sm:p-5 shadow-xl space-y-3 jackpot-glow">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-xs font-extrabold uppercase tracking-wider">★ 5+2 Jackpot!</span>
+          <span id="simpleJackpotMeta" class="text-xs font-mono text-amber-200/90"></span>
+        </div>
+        <div id="simpleJackpotAmount" class="text-2xl sm:text-3xl font-black font-mono text-amber-300">CHF 0</div>
+        <div id="simpleJackpotBalls" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="simpleReceiptBtn" type="button" class="py-2.5 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 border border-slate-600 text-white text-xs font-bold transition cursor-pointer">🧾 Kiosk Receipt</button>
+          <button id="simplePlayAgainBtn" type="button" class="py-2.5 px-3 rounded-xl swisslos-gold text-xs font-extrabold border transition cursor-pointer">Run Another ↻</button>
+        </div>
+      </div>
+
+      <!-- Last Play Feedback + Latest Draw Balls -->
+      <div class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 shadow-xl space-y-3">
+        <div id="simpleLastOutcomeBanner" class="hidden px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <div id="simpleLatestEmLabel" class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Latest EuroMillions Draw</div>
+            <div id="simpleLatestMainBalls" class="flex items-center gap-1.5 flex-wrap min-h-[28px]">
+              <span class="text-xs text-slate-500 italic">No draws yet</span>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              <span id="simpleLatestScLabel" class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Latest Swiss 2nd Chance</span>
+            </div>
+            <div id="simpleLatestScBalls" class="flex items-center gap-1.5 flex-wrap min-h-[28px]">
+              <span class="text-xs text-slate-500 italic">No draws yet</span>
+            </div>
+          </div>
+        </div>
+        <div id="simpleLatestSsRow" class="hidden pt-2 border-t border-slate-800/80 flex items-center justify-between">
+          <span id="simpleLatestSsLabel" class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Latest Super-Star Code</span>
+          <span id="simpleLatestSsCode" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 font-mono text-xs font-extrabold tracking-widest text-amber-300">—</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Top 3-Column Command Row: Controls | Live Telemetry | Warp Scanner & Victory Stage -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+    <div id="advancedTopGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
 
       <!-- Column 1: Controls Card -->
       <section class="lg:col-span-4 rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xl">
@@ -476,13 +629,16 @@
     </section>
 
     <!-- Active Tickets Section (Grid on Desktop / Swipeable Strip on Mobile) -->
-    <section class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl space-y-4">
+    <section id="ticketsSection" class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 id="ticketsSectionTitleText" class="text-sm font-bold uppercase tracking-wider text-slate-300">Your Active Tickets</h2>
           <p id="ticketsSectionSubText" class="text-xs text-slate-500 mt-0.5">Click any ticket to customize its numbers. Blue matches EuroMillions; red ring matches Swiss 2nd Chance.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <button id="openSetupFromTicketsBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-navy-950 hover:bg-navy-800 border border-slate-700 text-amber-200 transition cursor-pointer">
+            Setup Slip
+          </button>
           <button id="drawerModeBtn" type="button" class="sm:hidden text-xs font-semibold px-2.5 py-1 rounded-lg bg-navy-950 border border-slate-700 text-sky-300 transition cursor-pointer">
             Strip View
           </button>
@@ -503,8 +659,14 @@
       </div>
     </section>
 
+    <!-- Simple Mode Footer CTA to Switch to Advanced -->
+    <div id="simpleFooterHint" class="hidden max-w-3xl mx-auto rounded-2xl bg-navy-900/80 border border-slate-800/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <p id="simpleAdvancedPromptText" class="text-xs text-slate-400">Want Shadow ETF comparison, all 13 prize tiers, Bankroll/Sniper modes &amp; speed sliders?</p>
+      <button id="simpleSwitchAdvancedBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-400/40 text-xs font-bold text-blue-200 transition cursor-pointer">Switch to Advanced Mode →</button>
+    </div>
+
     <!-- Prize Breakdown Tables -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div id="prizeTablesGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <!-- EuroMillions 13 Tiers -->
       <section class="lg:col-span-8 rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl space-y-4">
         <div>
@@ -592,7 +754,7 @@
     </section>
 
     <!-- Personal Hall of Fame & Survival Curve -->
-    <section class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl space-y-4">
+    <section id="hofSection" class="rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 id="hofTitleText" class="text-sm font-bold uppercase tracking-wider text-amber-300">Personal Hall of Fame &amp; Survival Curve</h2>
@@ -643,61 +805,65 @@
   <!-- Historical & Cosmic Milestone Toast Stack -->
   <div id="milestoneToastContainer" class="fixed bottom-4 right-4 z-40 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-  <!-- Custom Ticket Picker Modal -->
-  <div id="ticketModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="w-full max-w-xl rounded-2xl bg-navy-900 border border-slate-700/90 shadow-2xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-800 space-y-3 bg-navy-950/60">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <h3 id="modalTitle" class="text-base sm:text-lg font-extrabold text-white">
-              Customize Ticket #<span id="modalTicketNum">1</span>
+  <!-- Swisslos-Style Custom Ticket Picker Modal -->
+  <div id="ticketModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="w-full max-w-[430px] swisslos-card rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+      <div class="px-4 pt-3.5 pb-2.5 space-y-2.5 border-b border-blue-400/15">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold text-white">
+              Ticket #<span id="modalTicketNum">1</span>
             </h3>
-            <span id="modalCustomBadge" class="hidden px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-[10px] font-bold uppercase tracking-wider text-indigo-300">Custom</span>
+            <span id="modalCustomBadge" class="hidden px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 text-[10px] font-bold uppercase tracking-wider text-blue-200">Custom</span>
           </div>
-          <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" aria-label="Close modal">✕</button>
+          <button id="modalCloseBtn" type="button" class="w-8 h-8 rounded-lg swisslos-choice flex items-center justify-center text-sm font-bold transition cursor-pointer" aria-label="Close modal">✕</button>
         </div>
-        <div id="modalTicketTabs" class="flex items-center gap-1.5 flex-wrap"></div>
+        <!-- Top Ticket Progress Dashes (matching Swisslos 1..N bar) -->
+        <div id="modalTicketTabs" class="flex items-center gap-1.5"></div>
       </div>
 
-      <div class="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
-        <div class="rounded-xl bg-navy-950/80 border border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5" id="modalPreviewBalls"></div>
-          <div class="flex items-center gap-2">
-            <button id="modalClearBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer">Clear</button>
-            <button id="modalQuickPickBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-xs font-semibold text-blue-300 transition cursor-pointer">Quick Pick</button>
-          </div>
+      <div class="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto">
+        <!-- Dual Counter Headers -->
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-white">
+          <span id="modalMainCount">Numbers: 5/5</span>
+          <span id="modalStarCount" class="text-amber-200">Stars: 2/2</span>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Main Numbers (1–50)</span>
-            <span id="modalMainCount" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">5 / 5</span>
-          </div>
-          <div id="modalMainGrid" class="grid grid-cols-10 gap-1.5"></div>
+        <!-- Side-by-Side 5x10 Round Numbers (Left) + Staggered 12 Stars (Right) -->
+        <div class="flex items-start justify-between gap-2.5 sm:gap-3.5">
+          <div id="modalMainGrid" class="flex-1 grid grid-cols-5 gap-1.5 sm:gap-2"></div>
+          <div id="modalStarGrid" class="w-[84px] sm:w-[96px] shrink-0 grid grid-cols-2 gap-x-1.5 gap-y-1 pb-2.5"></div>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Lucky Stars (1–12)</span>
-            <span id="modalStarCount" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">2 / 2</span>
-          </div>
-          <div id="modalStarGrid" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5"></div>
+        <!-- Swisslos Action Bar: < | Random numbers | Trash | > -->
+        <div class="flex items-center gap-1.5 pt-1">
+          <button id="modalPrevBtn" type="button" class="w-10 h-10 rounded-xl swisslos-choice flex items-center justify-center text-sm font-bold border transition cursor-pointer shrink-0" aria-label="Previous ticket">&lt;</button>
+          <button id="modalQuickPickBtn" type="button" class="flex-1 h-10 px-3 rounded-xl swisslos-choice text-xs sm:text-sm font-bold border transition cursor-pointer">Random numbers</button>
+          <button id="modalClearBtn" type="button" class="w-10 h-10 rounded-xl swisslos-choice flex items-center justify-center border transition cursor-pointer shrink-0" aria-label="Clear ticket" title="Clear numbers">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m1 0v13a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/>
+            </svg>
+          </button>
+          <button id="modalNextBtn" type="button" class="w-10 h-10 rounded-xl swisslos-choice flex items-center justify-center text-sm font-bold border transition cursor-pointer shrink-0" aria-label="Next ticket">&gt;</button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 min-h-[1.25rem]">
-          <p id="modalValidationMsg" class="text-xs text-slate-400"></p>
-          <span id="modalCrowdBadge" class="hidden px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold"></span>
+        <!-- Validation, Crowd Note (Advanced only) & Cost Row -->
+        <div class="space-y-1.5 pt-1 border-t border-blue-400/15">
+          <div class="flex flex-wrap items-center justify-between gap-2 min-h-[1.25rem]">
+            <p id="modalValidationMsg" class="text-xs text-blue-200/80"></p>
+            <span id="modalCrowdBadge" class="hidden px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold"></span>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
+            <span id="modalPicksSummary" class="text-blue-100/90 font-semibold">3 Picks at CHF 3.50</span>
+            <strong id="modalTotalCostSummary" class="font-mono font-extrabold text-white">CHF 10.50</strong>
+          </div>
+          <button id="modalUnpinBtn" type="button" class="hidden text-[11px] font-semibold text-rose-300 hover:text-rose-200 underline transition cursor-pointer">Reset to Random</button>
         </div>
       </div>
 
-      <div class="px-5 py-3.5 border-t border-slate-800 bg-navy-950/60 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <button id="modalUnpinBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">Reset to Random</button>
-        </div>
-        <div class="flex items-center gap-2 ml-auto">
-          <button id="modalCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer">Cancel</button>
-          <button id="modalSaveBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shadow-md shadow-blue-900/40 transition cursor-pointer">Save Ticket</button>
-        </div>
+      <div class="px-4 py-3 border-t border-blue-400/15 bg-navy-950/35 grid grid-cols-2 gap-2.5">
+        <button id="modalCancelBtn" type="button" class="py-2.5 px-4 rounded-xl swisslos-choice text-xs sm:text-sm font-bold border transition cursor-pointer">Cancel</button>
+        <button id="modalSaveBtn" type="button" class="py-2.5 px-4 rounded-xl swisslos-gold disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-extrabold border transition cursor-pointer">Save &amp; Close</button>
       </div>
     </div>
   </div>

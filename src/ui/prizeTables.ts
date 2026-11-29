@@ -23,6 +23,7 @@ export class PrizeTablesUI {
   private readonly prevSsHits = new Float64Array(9).fill(-1);
   private prevScTotal = -1;
   private prevSsTotal = -1;
+  private hideSuperStar = false;
 
   constructor(store: SimStore) {
     this.store = store;
@@ -85,6 +86,11 @@ export class PrizeTablesUI {
     }
   }
 
+  setHideSuperStar(hide: boolean): void {
+    this.hideSuperStar = hide;
+    this.elSuperStarSection.classList.toggle('hidden', hide || !this.store.enableSuperStar);
+  }
+
   invalidateCache(): void {
     this.prevEmHits.fill(-1);
     this.prevScHits.fill(-1);
@@ -116,7 +122,10 @@ export class PrizeTablesUI {
       this.elScTotalWon.textContent = formatCHF(this.store.totalWonSC);
     }
 
-    this.elSuperStarSection.classList.toggle('hidden', !this.store.enableSuperStar);
+    this.elSuperStarSection.classList.toggle(
+      'hidden',
+      this.hideSuperStar || !this.store.enableSuperStar
+    );
     if (this.store.enableSuperStar) {
       for (let i = 0; i < 9; i++) {
         const h = this.store.ssHits[i];

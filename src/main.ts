@@ -3,7 +3,7 @@ import { BLOCK_SIZE } from './engine/prng';
 import { WorkerPool } from './engine/workerPool';
 import { type Locale, detectInitialLocale, getLocale, setLocale, t } from './i18n/locales';
 import { computeEtfPortfolioValue } from './model/opportunityCost';
-import { LIFETIME_DRAWS, LIFETIME_YEARS } from './model/tiers';
+import { DRAWS_PER_YEAR, LIFETIME_DRAWS, LIFETIME_YEARS } from './model/tiers';
 import type { GameModeId } from './modes/types';
 import { buildReplayUrl, decodeReplayHash, encodeReplayHash, type ReplayConfig } from './share/urlCodec';
 import { SimStore, SPEED_METRICS, type SpeedMetric } from './store';
@@ -15,6 +15,8 @@ import { MilestoneToastFeed, getHistoricalEquivalent } from './ui/milestoneToast
 import { PrizeTablesUI } from './ui/prizeTables';
 import { ReceiptModalUI } from './ui/receiptModal';
 import { ScannerStageUI } from './ui/scannerStage';
+import { SetupWizardUI } from './ui/setupWizard';
+import { SimpleModeUI } from './ui/simpleMode';
 import { isSoundMuted, playBustTone, playJackpotFanfare, playLifetimeChime, setSoundMuted } from './ui/soundEffects';
 import { TelemetryUI } from './ui/telemetry';
 import { TicketDrawerUI } from './ui/ticketDrawer';
@@ -22,16 +24,44 @@ import { TicketModalUI } from './ui/ticketModal';
 
 detectInitialLocale();
 
+const UI_MODE_STORAGE_KEY = 'em_sim_ui_mode_v1';
+type UiMode = 'simple' | 'advanced';
+
 const initialReplay =
   typeof window !== 'undefined'
     ? decodeReplayHash(window.location.hash || window.location.search)
     : null;
 
+function loadInitialUiMode(): UiMode {
+  if (
+    initialReplay &&
+    (initialReplay.mode === 'bankroll' || initialReplay.mode === 'sniper')
+  ) {
+    return 'advanced';
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(UI_MODE_STORAGE_KEY);
+      if (saved === 'simple' || saved === 'advanced') return saved;
+    } catch {
+      // ignore storage failure
+    }
+  }
+  return 'simple';
+}
+
+let uiMode: UiMode = loadInitialUiMode();
+let inSetupStep = initialReplay === null && uiMode === 'simple';
+
 const store = new SimStore(initialReplay?.seed);
 if (initialReplay) {
   store.gameMode = initialReplay.mode;
   store.applySwissTax = initialReplay.applySwissTax;
-  store.enableSuperStar = initialReplay.enableSuperStar;
+  if (initialReplay.enableSuperStar && initialReplay.superStarCount) {
+    store.setSuperStarCount(initialReplay.superStarCount);
+  } else {
+    store.enableSuperStar = initialReplay.enableSuperStar;
+  }
   if (initialReplay.bankrollStart) store.bankrollStart = initialReplay.bankrollStart;
   if (initialReplay.sniperThreshold) store.sniperThreshold = initialReplay.sniperThreshold;
   store.setTicketCount(initialReplay.ticketCount);
@@ -39,15 +69,29 @@ if (initialReplay) {
     store.applyCustomTickets(initialReplay.customTickets);
   }
   store.resetRunState(false);
+} else {
+  store.setTicketCount(3);
 }
 
 const workerPool = new WorkerPool(store.tickets);
 
 const elStatusDot = document.getElementById('statusDot')!;
 const elStatusText = document.getElementById('statusText')!;
+const elSpeedBadgeWrap = document.getElementById('speedBadgeWrap')!;
 const elSpeedReadout = document.getElementById('speedReadout')!;
 const elSoundToggleBtn = document.getElementById('soundToggleBtn') as HTMLButtonElement;
 const elLocaleBtns = document.querySelectorAll<HTMLButtonElement>('#localeSwitcher .locale-btn');
+const elUiModeBtns = document.querySelectorAll<HTMLButtonElement>('#uiModeSwitcher .ui-mode-btn');
+
+const elTicketSetupSection = document.getElementById('ticketSetupSection')!;
+const elSimpleSimSection = document.getElementById('simpleSimSection')!;
+const elAdvancedTopGrid = document.getElementById('advancedTopGrid')!;
+const elEtfPanelSection = document.getElementById('etfPanelSection')!;
+const elTicketsSection = document.getElementById('ticketsSection')!;
+const elSimpleFooterHint = document.getElementById('simpleFooterHint')!;
+const elPrizeTablesGrid = document.getElementById('prizeTablesGrid')!;
+const elHofSection = document.getElementById('hofSection')!;
+const elOpenSetupFromTicketsBtn = document.getElementById('openSetupFromTicketsBtn') as HTMLButtonElement;
 
 let rafId: number | null = null;
 let runStartTime = 0;
@@ -71,6 +115,7 @@ function currentReplayConfig(): ReplayConfig {
     mode: store.gameMode,
     applySwissTax: store.applySwissTax,
     enableSuperStar: store.enableSuperStar,
+    superStarCount: store.hasCustomSuperStarCount ? store.superStarCount : undefined,
     bankrollStart: store.gameMode === 'bankroll' ? store.bankrollStart : undefined,
     sniperThreshold: store.gameMode === 'sniper' ? store.sniperThreshold : undefined,
     customTickets: customs.length > 0 ? customs : undefined,
@@ -119,13 +164,175 @@ const ticketDrawerUI = new TicketDrawerUI(
   }
 );
 
-const ticketModalUI = new TicketModalUI(store, () => {
-  workerPool.setTickets(store.tickets);
-  controlsUI.renderAll();
-  updateAllUI(true);
-});
+const ticketModalUI = new TicketModalUI(
+  store,
+  () => {
+    workerPool.setTickets(store.tickets);
+    controlsUI.renderAll();
+    updateAllUI(true);
+  },
+  () => finishSetupFlow()
+);
 
 const receiptModalUI = new ReceiptModalUI(copyReplayLink);
+
+function openReceiptModal(): void {
+  const years = store.getSimulatedYears();
+  const etf = computeEtfPortfolioValue(
+    store.totalDraws,
+    store.costPerDraw,
+    store.etfAnnualReturn,
+    true
+  );
+  const totalWon = store.getEffectiveTotalWon();
+  receiptModalUI.open({
+    locale: getLocale(),
+    mode: store.gameMode,
+    seedHex: formatSeedHex(store.masterSeed),
+    tickets: store.tickets,
+    winningTicketIndex: store.winningTicketIndex,
+    draws: store.totalDraws,
+    calendarYears: years,
+    historicalEquivalent: getHistoricalEquivalent(years),
+    totalSpent: store.totalSpent,
+    emWonNet: store.getEffectiveTotalWonEM(),
+    scWon: store.totalWonSC,
+    ssWon: store.totalWonSS,
+    jackpotGross: store.lastJackpotMeta ? store.lastJackpotMeta.grossPayout : 0,
+    swissTaxPaid: store.totalEmTax,
+    netBalance: totalWon - store.totalSpent,
+    etfValue: etf.etfValue,
+    enableSuperStar: store.enableSuperStar,
+    applySwissTax: store.applySwissTax,
+    luckBadgeText: scannerStageUI.getLastLuckBadgeText(),
+    replayUrl: buildReplayUrl(currentReplayConfig()),
+    labels: {
+      subtitle: 'SWISSLOS / LOTERIE ROMANDE SIMULATOR',
+      modeLabel: t('gameModeLabel'),
+      seedLabel: t('seedLabel'),
+      drawsLabel: t('totalDrawsLabel'),
+      yearsLabel: t('timePlayedLabel'),
+      historyLabel: 'Timeline',
+      ticketsHeader: t('ticketsSectionTitle'),
+      spentLabel: t('totalSpentLabel'),
+      emWonLabel: 'EuroMillions Won',
+      scWonLabel: '2nd Chance Won',
+      ssWonLabel: 'Super-Star Won',
+      jackpotLabel: 'Gross Jackpot',
+      taxLabel: 'Swiss Tax (BGS)',
+      netLabel: t('victoryFinalNet'),
+      etfLabel: `Shadow ETF (${(store.etfAnnualReturn * 100).toFixed(1)}%)`,
+      scanReplay: 'Scan to Replay Exact Seed',
+    },
+  });
+}
+
+function openSetupFlow(canCancel: boolean): void {
+  if (store.isRunning) return;
+  inSetupStep = true;
+  setupWizardUI.setCanCancel(canCancel);
+  setupWizardUI.render();
+  applyUiModeLayout();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function finishSetupFlow(): void {
+  inSetupStep = false;
+  applyUiModeLayout();
+  updateAllUI(true);
+}
+
+function runSimpleBatch(draws: number): void {
+  if (store.isRunning) return;
+  if (store.completionReason !== 'none' || store.gameMode !== 'classic') {
+    store.gameMode = 'classic';
+    resetSimulation(false);
+  }
+  runStartTime = performance.now() - 1;
+  drawsAtRunStart = store.totalDraws;
+  const prevWon = store.getEffectiveTotalWon();
+  const prevDraws = store.totalDraws;
+  store.runLocalDraws(draws);
+  const done = store.totalDraws - prevDraws;
+  const wonDelta = store.getEffectiveTotalWon() - prevWon;
+  simpleModeUI.setLastOutcome(done, wonDelta);
+  updateAllUI(true);
+  if (store.completionReason !== 'none') {
+    handleModeCompleted();
+  }
+}
+
+const setupWizardUI = new SetupWizardUI(store, {
+  onSlipChanged() {
+    if (store.totalDraws > 0 || store.completionReason !== 'none') {
+      simpleModeUI.clearLastOutcome();
+      store.resetRunState(false);
+      resetUiCaches();
+    }
+    workerPool.setTickets(store.tickets);
+    controlsUI.renderAll();
+    updateAllUI(true);
+  },
+  onPickNumbers() {
+    ticketModalUI.open(0, true);
+  },
+  onConfirmPlay() {
+    finishSetupFlow();
+  },
+  onCancel() {
+    finishSetupFlow();
+  },
+});
+
+const simpleModeUI = new SimpleModeUI(store, {
+  onChangeTickets() {
+    openSetupFlow(true);
+  },
+  onRandomizeTickets() {
+    if (store.isRunning) return;
+    simpleModeUI.clearLastOutcome();
+    resetSimulation(true);
+  },
+  onReset() {
+    simpleModeUI.clearLastOutcome();
+    resetSimulation(false);
+  },
+  onPlaySlipDraws(draws: number) {
+    runSimpleBatch(draws);
+  },
+  onPlayOneYear() {
+    runSimpleBatch(Math.round(DRAWS_PER_YEAR));
+  },
+  onPlay80Years() {
+    runSimpleBatch(LIFETIME_DRAWS);
+  },
+  onToggleHuntJackpot() {
+    if (store.isRunning) {
+      stopSimulation(false);
+      return;
+    }
+    if (store.completionReason !== 'none' || store.gameMode !== 'classic') {
+      store.gameMode = 'classic';
+      resetSimulation(false);
+    }
+    store.speedMetric = 'warp';
+    simpleModeUI.clearLastOutcome();
+    startSimulation();
+  },
+  onSelectSlipDraws(draws: number) {
+    store.slipDraws = draws;
+    simpleModeUI.render();
+    setupWizardUI.render();
+  },
+  onOpenReceipt: openReceiptModal,
+  onPlayAgain() {
+    simpleModeUI.clearLastOutcome();
+    resetSimulation(true);
+  },
+  onSwitchToAdvanced() {
+    setUiMode('advanced');
+  },
+});
 
 const hallOfFameUI = new HallOfFameUI((seed, ticketCount, mode) => {
   stopSimulation(false);
@@ -145,56 +352,7 @@ const scannerStageUI = new ScannerStageUI(
     resetSimulation(true);
     startSimulation();
   },
-  () => {
-    const years = store.getSimulatedYears();
-    const etf = computeEtfPortfolioValue(
-      store.totalDraws,
-      store.costPerDraw,
-      store.etfAnnualReturn,
-      true
-    );
-    const totalWon = store.getEffectiveTotalWon();
-    receiptModalUI.open({
-      locale: getLocale(),
-      mode: store.gameMode,
-      seedHex: formatSeedHex(store.masterSeed),
-      tickets: store.tickets,
-      winningTicketIndex: store.winningTicketIndex,
-      draws: store.totalDraws,
-      calendarYears: years,
-      historicalEquivalent: getHistoricalEquivalent(years),
-      totalSpent: store.totalSpent,
-      emWonNet: store.getEffectiveTotalWonEM(),
-      scWon: store.totalWonSC,
-      ssWon: store.totalWonSS,
-      jackpotGross: store.lastJackpotMeta ? store.lastJackpotMeta.grossPayout : 0,
-      swissTaxPaid: store.totalEmTax,
-      netBalance: totalWon - store.totalSpent,
-      etfValue: etf.etfValue,
-      enableSuperStar: store.enableSuperStar,
-      applySwissTax: store.applySwissTax,
-      luckBadgeText: scannerStageUI.getLastLuckBadgeText(),
-      replayUrl: buildReplayUrl(currentReplayConfig()),
-      labels: {
-        subtitle: 'SWISSLOS / LOTERIE ROMANDE SIMULATOR',
-        modeLabel: t('gameModeLabel'),
-        seedLabel: t('seedLabel'),
-        drawsLabel: t('totalDrawsLabel'),
-        yearsLabel: t('timePlayedLabel'),
-        historyLabel: 'Timeline',
-        ticketsHeader: t('ticketsSectionTitle'),
-        spentLabel: t('totalSpentLabel'),
-        emWonLabel: 'EuroMillions Won',
-        scWonLabel: '2nd Chance Won',
-        ssWonLabel: 'Super-Star Won',
-        jackpotLabel: 'Gross Jackpot',
-        taxLabel: 'Swiss Tax (BGS)',
-        netLabel: t('victoryFinalNet'),
-        etfLabel: `Shadow ETF (${(store.etfAnnualReturn * 100).toFixed(1)}%)`,
-        scanReplay: 'Scan to Replay Exact Seed',
-      },
-    });
-  }
+  openReceiptModal
 );
 
 const controlsUI = new ControlsUI(
@@ -332,12 +490,66 @@ function resetUiCaches(): void {
   scannerStageUI.reset();
 }
 
+function applyUiModeLayout(): void {
+  const showSetup = inSetupStep;
+  const showSimple = !inSetupStep && uiMode === 'simple';
+  const showAdvanced = !inSetupStep && uiMode === 'advanced';
+
+  elUiModeBtns.forEach((btn) => {
+    const mode = btn.dataset.uiMode as UiMode | undefined;
+    const active = mode === uiMode;
+    btn.textContent = mode === 'advanced' ? t('uiModeAdvanced') : t('uiModeSimple');
+    btn.className = active
+      ? 'ui-mode-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer swisslos-choice-active'
+      : 'ui-mode-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-white';
+  });
+
+  elTicketSetupSection.classList.toggle('hidden', !showSetup);
+  elSimpleSimSection.classList.toggle('hidden', !showSimple);
+  elSimpleFooterHint.classList.toggle('hidden', !showSimple);
+
+  elAdvancedTopGrid.classList.toggle('hidden', !showAdvanced);
+  elEtfPanelSection.classList.toggle('hidden', !showAdvanced);
+  elPrizeTablesGrid.classList.toggle('hidden', !showAdvanced);
+  elHofSection.classList.toggle('hidden', !showAdvanced);
+  prizeTablesUI.setHideSuperStar(!showAdvanced);
+
+  elTicketsSection.classList.toggle('hidden', showSetup);
+  elTicketsSection.classList.toggle('max-w-3xl', showSimple);
+  elTicketsSection.classList.toggle('mx-auto', showSimple);
+  elOpenSetupFromTicketsBtn.disabled = store.isRunning;
+
+  elSpeedBadgeWrap.classList.toggle(
+    'hidden',
+    showSetup || (showSimple && !store.isRunning)
+  );
+}
+
+function setUiMode(mode: UiMode): void {
+  uiMode = mode;
+  if (mode === 'advanced') {
+    inSetupStep = false;
+  }
+  try {
+    localStorage.setItem(UI_MODE_STORAGE_KEY, mode);
+  } catch {
+    // ignore storage failure
+  }
+  controlsUI.setUiMode(mode);
+  ticketDrawerUI.setUiMode(mode);
+  ticketModalUI.setUiMode(mode);
+  applyUiModeLayout();
+  controlsUI.renderAll();
+  updateAllUI(true);
+}
+
 function resetSimulation(newMasterSeed = false): void {
   stopSimulation(false);
   store.resetRunState(newMasterSeed);
   workerPool.setTickets(store.tickets);
   resetUiCaches();
   controlsUI.renderAll();
+  setupWizardUI.render();
   updateAllUI(true);
 }
 
@@ -431,9 +643,11 @@ function startSimulation(): void {
   speedCarryDraws = 0;
 
   controlsUI.renderAll();
+  applyUiModeLayout();
   elStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
   elStatusText.textContent = t('statusRunning');
   scannerStageUI.setRunningState(true, controlsUI.getSpeedSummaryText());
+  simpleModeUI.render();
   ticketDrawerUI.render();
 
   if (canUseWorkersNow()) {
@@ -453,6 +667,7 @@ function stopSimulation(completed = false): void {
   }
 
   controlsUI.renderAll();
+  applyUiModeLayout();
 
   if (completed) {
     const runDraws = store.totalDraws - drawsAtRunStart;
@@ -477,6 +692,7 @@ function stopSimulation(completed = false): void {
         : 'w-2 h-2 rounded-full bg-slate-500';
     elStatusText.textContent = store.totalDraws > 0 ? t('statusPaused') : t('statusReady');
     scannerStageUI.setRunningState(false, '');
+    simpleModeUI.render();
     ticketDrawerUI.render();
   }
 }
@@ -557,13 +773,16 @@ function tick(now: number): void {
 }
 
 function updateAllUI(fullRedraw = false): void {
-  telemetryUI.render();
-  prizeTablesUI.render();
-  scannerStageUI.updateScanner(true);
+  if (uiMode === 'simple') {
+    simpleModeUI.render();
+  }
+  if (uiMode === 'advanced' || store.completionReason !== 'none') {
+    telemetryUI.render();
+    prizeTablesUI.render();
+    scannerStageUI.updateScanner(true);
+  }
 
-  if (store.gameMode !== 'sniper' && store.totalDraws > 0) {
-    milestoneToasts.checkYears(store.getSimulatedYears());
-  } else if (store.gameMode === 'sniper' && store.totalDraws > 0) {
+  if (store.totalDraws > 0) {
     milestoneToasts.checkYears(store.getSimulatedYears());
   }
 
@@ -572,7 +791,10 @@ function updateAllUI(fullRedraw = false): void {
     lastTicketLiveRenderTime = now;
     ticketDrawerUI.render();
   }
-  if (fullRedraw || store.completionReason !== 'none' || now - lastEtfLiveRenderTime >= 180) {
+  if (
+    uiMode === 'advanced' &&
+    (fullRedraw || store.completionReason !== 'none' || now - lastEtfLiveRenderTime >= 180)
+  ) {
     lastEtfLiveRenderTime = now;
     etfPanelUI.render();
   }
@@ -627,6 +849,7 @@ function applyLocaleTexts(): void {
     ['etfGapLabelText', 'etfGapLabel'],
     ['ticketsSectionTitleText', 'ticketsSectionTitle'],
     ['ticketsSectionSubText', 'ticketsSectionSub'],
+    ['openSetupFromTicketsBtn', 'setupSlipBtn'],
     ['clearCustomBtn', 'resetCustomBtn'],
     ['emTableTitleText', 'emTableTitle'],
     ['emTableSubText', 'emTableSub'],
@@ -675,7 +898,10 @@ function applyLocaleTexts(): void {
     if (m && metricMap[m]) btn.textContent = t(metricMap[m]);
   });
 
+  applyUiModeLayout();
   controlsUI.renderAll();
+  setupWizardUI.render();
+  simpleModeUI.render();
   telemetryUI.render();
   scannerStageUI.updateScanner(false);
   etfPanelUI.render();
@@ -692,6 +918,19 @@ function updateSoundButton(): void {
 elSoundToggleBtn.addEventListener('click', () => {
   setSoundMuted(!isSoundMuted());
   updateSoundButton();
+});
+
+elUiModeBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset.uiMode as UiMode;
+    if (next && (next !== uiMode || inSetupStep)) {
+      setUiMode(next);
+    }
+  });
+});
+
+elOpenSetupFromTicketsBtn.addEventListener('click', () => {
+  openSetupFlow(true);
 });
 
 elLocaleBtns.forEach((btn) => {
@@ -716,6 +955,10 @@ if (
   });
 }
 
+controlsUI.setUiMode(uiMode);
+ticketDrawerUI.setUiMode(uiMode);
+ticketModalUI.setUiMode(uiMode);
+setupWizardUI.setCanCancel(false);
 updateSoundButton();
 applyLocaleTexts();
 updateAllUI(true);

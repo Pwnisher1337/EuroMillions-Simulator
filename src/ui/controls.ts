@@ -1,5 +1,10 @@
 import { t } from '../i18n/locales';
-import { DRAWS_PER_DAY, DRAWS_PER_YEAR, JACKPOT_BASE_ODDS } from '../model/tiers';
+import {
+  DRAWS_PER_DAY,
+  DRAWS_PER_YEAR,
+  JACKPOT_BASE_ODDS,
+  TICKET_COST_BASE,
+} from '../model/tiers';
 import { BANKROLL_PRESETS } from '../modes/bankrollSurvival';
 import { SNIPER_THRESHOLDS } from '../modes/jackpotSniper';
 import type { GameModeId } from '../modes/types';
@@ -63,6 +68,7 @@ export class ControlsUI {
   private readonly elCopyReplayBtn = document.getElementById('copyReplayBtn') as HTMLButtonElement;
 
   private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private uiMode: 'simple' | 'advanced' = 'simple';
 
   constructor(
     store: SimStore,
@@ -156,16 +162,32 @@ export class ControlsUI {
     }, 1800);
   }
 
-  renderAll(): void {
+  setUiMode(mode: 'simple' | 'advanced'): void {
+    this.uiMode = mode;
+    this.renderSubtitle();
+  }
+
+  renderSubtitle(): void {
+    if (this.uiMode === 'simple') {
+      this.elEngineSubtitle.textContent = t('simpleSubtitle');
+      return;
+    }
     const backend =
       this.store.localKernel.backend === 'wasm' ? '64-Bit WASM SWAR' : '32-Bit SWAR';
     const threadNote = this.workersAvailable
       ? `${backend} (${this.workerThreadCount} Threads)`
       : backend;
+    const perLineCost = this.store.hasCustomSuperStarCount
+      ? TICKET_COST_BASE
+      : this.store.ticketCostPerLine;
     this.elEngineSubtitle.textContent = t('subtitleBase', {
-      cost: this.store.ticketCostPerLine.toFixed(2),
+      cost: perLineCost.toFixed(2),
       backend: threadNote,
     });
+  }
+
+  renderAll(): void {
+    this.renderSubtitle();
 
     this.renderModeControls();
     this.renderTicketSlider();
@@ -217,11 +239,13 @@ export class ControlsUI {
 
   renderTicketSlider(): void {
     const count = this.store.ticketCount;
-    const perLine = this.store.ticketCostPerLine;
+    const perLine = this.store.hasCustomSuperStarCount
+      ? TICKET_COST_BASE
+      : this.store.ticketCostPerLine;
     this.elTicketSlider.value = String(count);
     this.elTicketSlider.disabled = this.store.isRunning;
     this.elTicketCountLabel.textContent = `${count} ${count === 1 ? t('ticketSingular') : t('ticketsPlural')}`;
-    this.elCostPerDraw.textContent = `CHF ${(count * perLine).toFixed(2)}`;
+    this.elCostPerDraw.textContent = `CHF ${this.store.costPerDraw.toFixed(2)}`;
     const spans = this.elTicketScaleHints.querySelectorAll('span');
     if (spans.length === 3) {
       spans[0].textContent = `1 (CHF ${perLine.toFixed(2)})`;
@@ -304,7 +328,11 @@ export class ControlsUI {
 
     const ssOn = this.store.enableSuperStar;
     this.elSuperStarBtn.disabled = this.store.isRunning;
-    this.elSuperStarBtn.textContent = ssOn ? t('superStarOnBtn') : t('superStarOffBtn');
+    this.elSuperStarBtn.textContent = ssOn
+      ? this.store.hasCustomSuperStarCount
+        ? `ON (${this.store.superStarCount}× CHF 2)`
+        : t('superStarOnBtn')
+      : t('superStarOffBtn');
     this.elSuperStarBtn.className = ssOn
       ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400/50 text-amber-300 hover:bg-amber-500/30 disabled:opacity-45'
       : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400 hover:text-slate-200 disabled:opacity-45';

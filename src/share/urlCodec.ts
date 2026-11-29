@@ -12,6 +12,7 @@ export interface ReplayConfig {
   mode: GameModeId;
   applySwissTax: boolean;
   enableSuperStar: boolean;
+  superStarCount?: number;
   bankrollStart?: number;
   sniperThreshold?: number;
   customTickets?: CustomTicketSpec[];
@@ -62,7 +63,7 @@ function validateCustomTicket(c: CustomTicketSpec): boolean {
  *   4B seed (uint32 BE)
  *   1B ticketCount (1..12)
  *   1B modeIndex (0=classic, 1=lifetime, 2=bankroll, 3=sniper)
- *   1B flags (bit 0 = applySwissTax, bit 1 = enableSuperStar, bit 2 = hasModeParam)
+ *   1B flags (bit 0 = applySwissTax, bit 1 = enableSuperStar, bit 2 = hasModeParam, bits 3..6 = customSuperStarCount 0..12)
  *   4B modeParam (uint32 BE: bankrollStart or sniperThreshold/1e6)
  *   1B customCount (0..12)
  *   N * 8B custom tickets: [slot, m0, m1, m2, m3, m4, s0, s1]
@@ -93,6 +94,15 @@ export function encodeReplayHash(cfg: ReplayConfig): string {
   } else if (cfg.mode === 'sniper' && cfg.sniperThreshold) {
     flags |= 4;
     modeParam = Math.max(1, Math.round(cfg.sniperThreshold / 1_000_000));
+  }
+  if (
+    cfg.enableSuperStar &&
+    cfg.superStarCount &&
+    cfg.superStarCount >= 1 &&
+    cfg.superStarCount <= 12 &&
+    cfg.superStarCount !== cfg.ticketCount
+  ) {
+    flags |= (cfg.superStarCount & 0x0f) << 3;
   }
   bytes[6] = flags;
   view.setUint32(7, modeParam >>> 0, false);
@@ -133,6 +143,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
     const applySwissTax = (flags & 1) !== 0;
     const enableSuperStar = (flags & 2) !== 0;
     const hasModeParam = (flags & 4) !== 0;
+    const rawSsCount = (flags >> 3) & 0x0f;
     const modeParam = view.getUint32(7, false);
     const customCount = bytes[11];
 
@@ -162,6 +173,7 @@ export function decodeReplayHash(hashOrSearch: string): ReplayConfig | null {
       mode,
       applySwissTax,
       enableSuperStar,
+      ...(enableSuperStar && rawSsCount > 0 ? { superStarCount: rawSsCount } : {}),
       bankrollStart: mode === 'bankroll' && hasModeParam ? modeParam : undefined,
       sniperThreshold: mode === 'sniper' && hasModeParam ? modeParam * 1_000_000 : undefined,
       customTickets: customTickets.length > 0 ? customTickets : undefined,

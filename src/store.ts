@@ -128,7 +128,9 @@ export class SimStore {
 
   gameMode: GameModeId = 'classic';
   applySwissTax = true;
-  enableSuperStar = false;
+  private _enableSuperStar = false;
+  private _customSuperStarCount: number | null = null;
+  slipDraws = 1;
   etfAnnualReturn = DEFAULT_ETF_ANNUAL_RETURN;
   bankrollStart = 1000;
   sniperThreshold = 160_000_000;
@@ -194,14 +196,41 @@ export class SimStore {
     this.resetRunState(false);
   }
 
-  get ticketCostPerLine(): number {
-    return this.enableSuperStar
-      ? TICKET_COST_BASE + SUPER_STAR_COST
-      : TICKET_COST_BASE;
+  get enableSuperStar(): boolean {
+    return this._enableSuperStar;
+  }
+
+  set enableSuperStar(val: boolean) {
+    this._enableSuperStar = val;
+    if (!val) this._customSuperStarCount = null;
+  }
+
+  get superStarCount(): number {
+    if (!this._enableSuperStar) return 0;
+    return this._customSuperStarCount ?? this.ticketCount;
+  }
+
+  get hasCustomSuperStarCount(): boolean {
+    return this._enableSuperStar && this._customSuperStarCount !== null;
+  }
+
+  setSuperStarCount(count: number): void {
+    const clamped = Math.max(0, Math.min(12, Math.round(count)));
+    if (clamped === 0) {
+      this._enableSuperStar = false;
+      this._customSuperStarCount = null;
+    } else {
+      this._enableSuperStar = true;
+      this._customSuperStarCount = clamped;
+    }
   }
 
   get costPerDraw(): number {
-    return this.ticketCount * this.ticketCostPerLine;
+    return this.ticketCount * TICKET_COST_BASE + this.superStarCount * SUPER_STAR_COST;
+  }
+
+  get ticketCostPerLine(): number {
+    return this.ticketCount > 0 ? this.costPerDraw / this.ticketCount : TICKET_COST_BASE;
   }
 
   getEffectiveTotalWonEM(): number {
@@ -503,8 +532,9 @@ export class SimStore {
 
     const prevDraws = this.totalDraws;
     this.totalDraws += drawsDone;
-    const lineSpend = drawsDone * this.ticketCostPerLine;
-    const batchSpend = lineSpend * this.ticketCount;
+    const ssCount = this.superStarCount;
+    const batchSpend = drawsDone * this.costPerDraw;
+    const lineSpend = batchSpend / this.ticketCount;
     this.totalSpent += batchSpend;
 
     const minPot = this.gameMode === 'sniper' ? this.sniper.thresholdChf : 0;
@@ -588,8 +618,8 @@ export class SimStore {
       }
     }
 
-    if (this.enableSuperStar) {
-      const ss = sampleSuperStarBatch(this.superStarRng, drawsDone, this.ticketCount);
+    if (ssCount > 0) {
+      const ss = sampleSuperStarBatch(this.superStarRng, drawsDone, ssCount);
       this.latestSuperStarCode = ss.latestCode;
       for (let t = 0; t < ss.hitsByTier.length; t++) {
         const h = ss.hitsByTier[t];
@@ -600,8 +630,8 @@ export class SimStore {
       if (ss.totalWon > 0) {
         this.totalWonSS += ss.totalWon;
         batchNetWon += ss.totalWon;
-        for (let i = 0; i < this.ticketCount; i++) {
-          this.tkWonGross[i] += ss.perTicketWon[i];
+        for (let i = 0; i < ssCount; i++) {
+          this.tkWonGross[i % this.ticketCount] += ss.perTicketWon[i];
         }
       }
     }

@@ -13,6 +13,7 @@ export class TicketDrawerUI {
   private readonly elReturnRateBadge = document.getElementById('returnRateBadge')!;
 
   private mobileGridExpanded = false;
+  private uiMode: 'simple' | 'advanced' = 'simple';
 
   constructor(
     store: SimStore,
@@ -41,7 +42,17 @@ export class TicketDrawerUI {
     this.applyContainerLayoutClass();
   }
 
+  setUiMode(mode: 'simple' | 'advanced'): void {
+    this.uiMode = mode;
+    this.applyContainerLayoutClass();
+    this.render();
+  }
+
   private applyContainerLayoutClass(): void {
+    if (this.uiMode === 'simple') {
+      this.elGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+      return;
+    }
     if (this.mobileGridExpanded) {
       this.elGrid.className =
         'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3';
@@ -68,8 +79,12 @@ export class TicketDrawerUI {
   }
 
   render(): void {
+    const isSimple = this.uiMode === 'simple';
     const anyCustom = this.store.tickets.some((tk) => tk.isCustom);
     this.elClearCustomBtn.classList.toggle('hidden', !anyCustom);
+    this.elSortBtn.classList.toggle('hidden', isSimple);
+    this.elReturnRateBadge.classList.toggle('hidden', isSimple);
+    this.elDrawerModeBtn.classList.toggle('hidden', isSimple);
 
     const byRoi = this.store.ticketSortMode === 'roi';
     this.elSortBtn.textContent = byRoi ? t('sortBestRoiBtn') : t('sortTicketBtn');
@@ -127,10 +142,11 @@ export class TicketDrawerUI {
       refBarRoi = bestIdx >= 0 ? Math.max(1, rois[bestIdx]) : 100;
     }
 
-    const displayOrder = byRoi && hasStats ? ranked : order;
-    const mobileWidthClass = this.mobileGridExpanded
-      ? ''
-      : 'min-w-[275px] sm:min-w-0 snap-start';
+    const displayOrder = !isSimple && byRoi && hasStats ? ranked : order;
+    const mobileWidthClass =
+      isSimple || this.mobileGridExpanded
+        ? ''
+        : 'min-w-[275px] sm:min-w-0 snap-start';
 
     let html = '';
     for (let pos = 0; pos < count; pos++) {
@@ -139,8 +155,8 @@ export class TicketDrawerUI {
       const wonVal = wonArr[i];
       const isWinner = jackpotHit && i === this.store.winningTicketIndex;
       const rank = rankOf[i];
-      const isBest = hasStats && count >= 2 && rank === 0 && wonVal > 0;
-      const isColdest = hasStats && i === worstIdx;
+      const isBest = !isSimple && hasStats && count >= 2 && rank === 0 && wonVal > 0;
+      const isColdest = !isSimple && hasStats && i === worstIdx;
       const roi = rois[i];
       const crowd = this.store.tkFullCrowd[i];
 
@@ -156,19 +172,19 @@ export class TicketDrawerUI {
       if (isWinner) {
         rankBadge =
           '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-[9px] font-extrabold uppercase tracking-wider text-amber-300">★ Jackpot</span>';
-      } else if (isBest) {
+      } else if (!isSimple && isBest) {
         rankBadge =
           '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300">#1 Best</span>';
-      } else if (isColdest) {
+      } else if (!isSimple && isColdest) {
         rankBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[9px] font-bold uppercase tracking-wider text-slate-400">#${rank + 1} Cold</span>`;
-      } else if (hasStats && count >= 2) {
+      } else if (!isSimple && hasStats && count >= 2) {
         rankBadge = `<span class="px-1.5 py-0.5 rounded bg-navy-900 border border-slate-800 text-[9px] font-mono font-bold text-slate-400">#${rank + 1}</span>`;
       }
 
       let crowdPill = '';
-      if (tk.isCustom && crowd >= 1.45) {
+      if (!isSimple && tk.isCustom && crowd >= 1.45) {
         crowdPill = `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-[9px] font-mono font-bold text-rose-300">${crowd.toFixed(1)}× Split</span>`;
-      } else if (tk.isCustom && crowd <= 0.85) {
+      } else if (!isSimple && tk.isCustom && crowd <= 0.85) {
         crowdPill = `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-[9px] font-mono font-bold text-sky-300">${crowd.toFixed(2)}× Solo</span>`;
       }
 
@@ -194,6 +210,27 @@ export class TicketDrawerUI {
             : isColdest
               ? 'text-rose-300/90'
               : 'text-slate-300';
+
+      const statsHtml = isSimple
+        ? hasStats
+          ? `<div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 font-mono text-[11px]">
+              <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
+              <span class="text-slate-500">${formatInt(this.store.tkHits[i])} ${this.store.tkHits[i] === 1 ? 'win' : 'wins'}</span>
+            </div>`
+          : ''
+        : `<div class="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1.5 font-mono text-[11px]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
+              <span class="text-slate-500">ROI <strong class="${roiTextCls}">${roi.toFixed(1)}%</strong></span>
+            </div>
+            <div class="h-1 w-full rounded-full bg-navy-900 overflow-hidden">
+              <div class="h-full rounded-full ${barColor}" style="width:${barWidth.toFixed(1)}%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+              <span>${formatInt(this.store.tkHits[i])} ${this.store.tkHits[i] === 1 ? 'win' : 'wins'}</span>
+              <span>Best: <strong class="text-slate-300">${this.formatTicketBestHit(i)}</strong></span>
+            </div>
+          </div>`;
 
       html += `
         <div data-ticket-idx="${i}" class="rounded-xl border p-3 transition ${mobileWidthClass} ${baseCard} ${canEdit ? 'cursor-pointer group' : ''}">
@@ -236,19 +273,7 @@ export class TicketDrawerUI {
                 .join('')}
             </div>
           </div>
-          <div class="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1.5 font-mono text-[11px]">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
-              <span class="text-slate-500">ROI <strong class="${roiTextCls}">${roi.toFixed(1)}%</strong></span>
-            </div>
-            <div class="h-1 w-full rounded-full bg-navy-900 overflow-hidden">
-              <div class="h-full rounded-full ${barColor}" style="width:${barWidth.toFixed(1)}%"></div>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-              <span>${formatInt(this.store.tkHits[i])} ${this.store.tkHits[i] === 1 ? 'win' : 'wins'}</span>
-              <span>Best: <strong class="text-slate-300">${this.formatTicketBestHit(i)}</strong></span>
-            </div>
-          </div>
+          ${statsHtml}
         </div>
       `;
     }
