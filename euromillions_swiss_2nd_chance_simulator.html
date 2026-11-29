@@ -1,0 +1,3467 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EuroMillions + Swiss 2nd Chance Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0d1424',
+              800: '#141e33',
+              700: '#1e2c4a',
+            },
+            swiss: {
+              500: '#e11d48',
+              600: '#be123c',
+            },
+            gold: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1424;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e2c4a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      background: #1e2c4a;
+      height: 0.5rem;
+      border-radius: 9999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -4px;
+      background-color: #3b82f6;
+      height: 1.15rem;
+      width: 1.15rem;
+      border-radius: 9999px;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+    input[type="range"]::-moz-range-track {
+      background: #1e2c4a;
+      height: 0.5rem;
+      border-radius: 9999px;
+    }
+    input[type="range"]::-moz-range-thumb {
+      background-color: #3b82f6;
+      height: 1.15rem;
+      width: 1.15rem;
+      border-radius: 9999px;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.30); }
+      50% { box-shadow: 0 0 32px rgba(251, 191, 36, 0.68); }
+    }
+    .jackpot-glow {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    @keyframes spinCw {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinCcw {
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes pulseSonar {
+      0% { transform: scale(0.82); opacity: 0.65; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    @keyframes corePop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+
+    .orbit-cw {
+      animation: spinCw 14s linear infinite;
+      animation-play-state: paused;
+    }
+    .orbit-ccw {
+      animation: spinCcw 9s linear infinite;
+      animation-play-state: paused;
+    }
+    .radar-beam {
+      background: conic-gradient(from 0deg, transparent 0deg, rgba(56, 189, 248, 0.03) 260deg, rgba(56, 189, 248, 0.38) 345deg, rgba(251, 191, 36, 0.45) 360deg);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .sonar-ring {
+      opacity: 0;
+    }
+    .bar-shimmer {
+      opacity: 0;
+    }
+
+    .scanner-active .orbit-cw {
+      animation-duration: 3.2s;
+      animation-play-state: running;
+    }
+    .scanner-active .orbit-ccw {
+      animation-duration: 2.1s;
+      animation-play-state: running;
+    }
+    .scanner-active .radar-beam {
+      opacity: 1;
+      animation: spinCw 1.15s linear infinite;
+    }
+    .scanner-active .sonar-ring {
+      animation: pulseSonar 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    .scanner-active .sonar-ring-delay {
+      animation: pulseSonar 1.5s cubic-bezier(0, 0, 0.2, 1) 0.75s infinite;
+    }
+    .scanner-active .bar-shimmer {
+      opacity: 1;
+      animation: shimmerSweep 1.2s ease-in-out infinite;
+    }
+    .milestone-pop {
+      animation: corePop 0.32s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Main Container -->
+  <div class="max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800/80 pb-5">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-900/40 border border-blue-400/30 shrink-0">
+          <svg class="w-6 h-6 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">EuroMillions Simulator</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              + Swiss 2nd Chance
+            </span>
+          </div>
+          <p id="engineSubtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">Draw until 5+2 Jackpot • CHF 3.50 / ticket • Official Rules &amp; 64-Bit WASM Engine</p>
+        </div>
+      </div>
+
+      <!-- Speed / Status Pill -->
+      <div class="flex items-center gap-3 self-start sm:self-auto">
+        <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-semibold text-slate-300">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="statusText">Ready</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700/70 text-xs font-mono text-slate-300">
+          <span id="speedReadout">0</span> <span class="text-slate-500">draws/s</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top 3-Column Command Row: Controls | Live Stats | Warp Scanner & Victory Stage -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Column 1 (Left): Controls Card -->
+      <section class="lg:col-span-4 rounded-2xl bg-navy-900 border border-slate-800/90 p-5 flex flex-col justify-between gap-5 shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Simulation Controls</h2>
+            <span class="text-xs font-mono text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg">
+              Cost/Draw: <strong id="costPerDrawDisplay">CHF 42.00</strong>
+            </span>
+          </div>
+
+          <!-- Ticket Count Slider -->
+          <div class="space-y-2 bg-navy-950/60 p-3.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center justify-between text-sm">
+              <label for="ticketCountSlider" class="font-semibold text-slate-200">Active Tickets (Lines)</label>
+              <span id="ticketCountLabel" class="font-mono font-bold text-blue-400 text-base">12 tickets</span>
+            </div>
+            <input id="ticketCountSlider" type="range" min="1" max="12" value="12" class="w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-slate-500 px-0.5">
+              <span>1 (CHF 3.50)</span>
+              <span>6 (CHF 21.00)</span>
+              <span>12 (CHF 42.00)</span>
+            </div>
+          </div>
+
+          <!-- Speed Selector -->
+          <div class="space-y-2.5 bg-navy-950/60 p-3.5 rounded-xl border border-slate-800/80">
+            <div class="flex items-center justify-between gap-2">
+              <label for="speedSlider" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Simulation Speed</label>
+              <span id="speedSummaryLabel" class="text-xs font-mono font-bold text-blue-300 truncate">⚡ Warp (Max)</span>
+            </div>
+
+            <!-- Metric Tabs + Warp -->
+            <div class="grid grid-cols-4 gap-1.5" id="speedMetricSelector">
+              <button type="button" data-metric="draws" class="metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-navy-800 border-slate-700 text-slate-300 hover:bg-navy-700">
+                Draws/s
+              </button>
+              <button type="button" data-metric="days" class="metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-navy-800 border-slate-700 text-slate-300 hover:bg-navy-700">
+                Days/s
+              </button>
+              <button type="button" data-metric="years" class="metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-navy-800 border-slate-700 text-slate-300 hover:bg-navy-700">
+                Years/s
+              </button>
+              <button type="button" data-metric="warp" class="metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-blue-600/20 border-blue-500 text-blue-300 shadow-sm shadow-blue-500/20">
+                ⚡ Warp
+              </button>
+            </div>
+
+            <!-- Speed Slider + Equivalent Rate -->
+            <div class="space-y-1.5 pt-0.5">
+              <input id="speedSlider" type="range" min="0" max="28" value="12" class="w-full" />
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                <span id="speedEquivLabel">Multi-core WASM uncapped</span>
+                <span id="speedSliderHint" class="text-slate-500">Drag slider to set pace</span>
+              </div>
+            </div>
+
+            <!-- Clickable Quick Presets -->
+            <div id="speedPresets" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+
+          <!-- Swiss Tax & Realism Toggle -->
+          <div class="flex items-center justify-between gap-2 bg-navy-950/60 px-3.5 py-2.5 rounded-xl border border-slate-800/80">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-200">Swiss Tax (&gt;CHF 1M)</div>
+              <div id="taxRuleSubtext" class="text-[10px] text-slate-400 truncate">BGS: 1M tax-free, ~30% tax on excess</div>
+            </div>
+            <button id="swissTaxBtn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer bg-emerald-500/15 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25">
+              ON (-30%)
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="space-y-2">
+          <button id="startPauseBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="startPauseLabel">Start (Draw Until 5+2)</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="stepBtn" class="py-2 px-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-700/80 text-slate-200 font-semibold text-xs transition cursor-pointer">
+              Step 1 Draw
+              <span class="block text-[10px] font-normal text-slate-400">3.5 days (Tue/Fri)</span>
+            </button>
+            <button id="lifetimeBtn" class="py-2 px-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 disabled:opacity-45 disabled:cursor-not-allowed border border-indigo-400/35 text-indigo-200 font-semibold text-xs transition cursor-pointer">
+              Run 1 Lifetime
+              <span class="block text-[10px] font-normal text-indigo-300/80">80 yrs • 8,348 draws</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="newTicketsBtn" class="py-2 px-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 disabled:opacity-45 disabled:cursor-not-allowed border border-slate-700/80 text-slate-200 font-semibold text-xs transition cursor-pointer">
+              New Tickets
+            </button>
+            <button id="resetBtn" class="py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold text-xs transition cursor-pointer">
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 2 (Center): Live Stats Dashboard -->
+      <section class="lg:col-span-4 rounded-2xl bg-navy-900 border border-slate-800/90 p-5 flex flex-col justify-between gap-3.5 shadow-xl">
+        <!-- Matching Card Header -->
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Live Telemetry</h2>
+          <span id="telemetryRoiPill" class="text-xs font-mono font-semibold text-slate-300 bg-navy-950/90 border border-slate-800 px-2.5 py-1 rounded-lg">
+            ROI: 0.0%
+          </span>
+        </div>
+
+        <!-- KPI Stack (Evenly Spaced, Zero Truncation) -->
+        <div class="space-y-2.5">
+          <!-- Row 1: Draws & Time -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-navy-950/70 border border-slate-800/80 p-3">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Draws</div>
+              <div id="statDraws" class="text-lg sm:text-xl font-extrabold font-mono text-white mt-0.5 truncate">0</div>
+              <div id="statOddsNote" class="text-[11px] text-slate-500 mt-0.5 truncate">1 in 11.65M / draw</div>
+            </div>
+
+            <div class="rounded-xl bg-navy-950/70 border border-slate-800/80 p-3">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Time Played (2/wk)</div>
+              <div id="statTime" class="text-lg sm:text-xl font-extrabold font-mono text-sky-300 mt-0.5 truncate">0y 0m 0d</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 truncate">104.4 draws / year</div>
+            </div>
+          </div>
+
+          <!-- Row 2: Spent & Won (2 Wide Columns — No Truncation) -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-navy-950/70 border border-slate-800/80 p-3">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Spent</div>
+              <div id="statSpent" class="text-base sm:text-lg font-bold font-mono text-slate-200 mt-0.5">CHF 0</div>
+            </div>
+
+            <div class="rounded-xl bg-navy-950/70 border border-slate-800/80 p-3">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Won</div>
+              <div id="statWon" class="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-0.5">CHF 0</div>
+            </div>
+          </div>
+
+          <!-- Row 3: Full-Width Net Balance + Payback Ratio Bar -->
+          <div class="rounded-xl bg-navy-950/70 border border-slate-800/80 p-3 space-y-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Net Balance</span>
+              <div id="statBalance" class="text-lg sm:text-xl font-extrabold font-mono text-slate-300">CHF 0</div>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-navy-900 border border-slate-800/90 overflow-hidden">
+              <div id="netReturnBar" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 to-sky-400 transition-[width] duration-150"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Latest Draw Display -->
+        <div class="rounded-xl bg-navy-950/80 border border-slate-800 p-3.5 space-y-2.5">
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Latest EuroMillions Draw</div>
+            <div id="latestMainBalls" class="flex items-center gap-1.5 flex-wrap min-h-[28px]">
+              <span class="text-xs text-slate-500 italic">No draws yet</span>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800/80 pt-2.5 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Latest Swiss 2nd Chance</span>
+            </div>
+            <div id="latestSecondChanceBalls" class="flex items-center gap-1.5 flex-wrap min-h-[28px]">
+              <span class="text-xs text-slate-500 italic">No draws yet</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3 (Right): Fixed-Geometry Warp Scanner & Jackpot Victory Stage (Zero Layout Shift) -->
+      <section id="winStagePanel" class="lg:col-span-4 relative overflow-hidden rounded-2xl bg-navy-900 border border-slate-800/90 p-5 shadow-xl grid transition-colors duration-300">
+        <!-- Ambient Radial Glow -->
+        <div id="stageGlow" class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(59,130,246,0.10),transparent_70%)] transition-all duration-500"></div>
+        <!-- Celebration Particle Canvas -->
+        <canvas id="confettiCanvas" class="pointer-events-none absolute inset-0 w-full h-full z-20"></canvas>
+
+        <!-- LAYER A: Live Quantum Scanner (Standby / Calculating / Paused) -->
+        <div id="calcStageView" class="col-start-1 row-start-1 z-10 flex flex-col justify-between gap-3.5 transition-all duration-300">
+          <!-- Scanner Header -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-navy-950/90 border border-slate-800 text-xs font-bold text-slate-300">
+              <span id="scannerPingDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span id="scannerStateTitle">5+2 Jackpot Scanner</span>
+            </div>
+            <span id="scannerOddsRatio" class="text-xs font-mono font-semibold text-slate-400 bg-navy-950/80 border border-slate-800/80 px-2 py-1 rounded-lg">
+              0.00× odds
+            </span>
+          </div>
+
+          <!-- Orbital Reactor Core -->
+          <div class="relative flex flex-col items-center justify-center py-1">
+            <div class="relative w-32 h-32 flex items-center justify-center">
+              <!-- Expanding Sonar Rings -->
+              <div class="sonar-ring absolute inset-2 rounded-full border border-sky-400/40"></div>
+              <div class="sonar-ring sonar-ring-delay absolute inset-2 rounded-full border border-indigo-400/30"></div>
+
+              <!-- Conic Radar Sweep -->
+              <div class="radar-beam absolute inset-1 rounded-full"></div>
+
+              <!-- Outer Dashed Ring (CW) -->
+              <svg class="orbit-cw absolute inset-0 w-full h-full text-blue-500/45" viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 5" />
+                <circle cx="60" cy="4" r="3" fill="#38bdf8" />
+                <circle cx="116" cy="60" r="2.5" fill="#818cf8" />
+              </svg>
+
+              <!-- Inner Star Ring (CCW) -->
+              <svg class="orbit-ccw absolute inset-3.5 w-[92px] h-[92px] text-amber-400/40" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="46" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 7" />
+                <circle cx="50" cy="4" r="3" fill="#fbbf24" />
+                <circle cx="50" cy="96" r="3" fill="#fbbf24" />
+              </svg>
+
+              <!-- Center Readout Pod -->
+              <div id="reactorCorePod" class="relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-slate-700/90 flex flex-col items-center justify-center shadow-inner transition-colors duration-300">
+                <span id="reactorCoreSub" class="text-[9px] font-bold uppercase tracking-widest text-slate-500">Target</span>
+                <span id="reactorCoreMain" class="text-base font-black font-mono text-white tracking-tight mt-0.5">5+2★</span>
+                <span id="reactorCoreTier" class="text-[9px] font-mono text-blue-400">Standby</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Near-Miss Milestone Pips -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span>Closest Near-Miss Progression</span>
+              <span id="nearMissCountNote" class="font-mono text-slate-500">0 / 6 unlocked</span>
+            </div>
+            <div class="grid grid-cols-6 gap-1.5" id="milestoneGrid">
+              <div data-ms-tier="6" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">4+0</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+              <div data-ms-tier="5" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">3+2★</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+              <div data-ms-tier="4" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">4+1★</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+              <div data-ms-tier="3" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">4+2★</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+              <div data-ms-tier="2" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">5+0</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+              <div data-ms-tier="1" class="ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all">
+                <div class="text-[10px] font-bold font-mono text-slate-500">5+1★</div>
+                <div class="ms-hits text-[9px] font-mono text-slate-600">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cumulative Jackpot Probability Bar -->
+          <div class="rounded-xl bg-navy-950/80 border border-slate-800/90 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">Cumulative 5+2 Chance</span>
+              <span id="probPctLabel" class="font-mono font-bold text-sky-300">0.0%</span>
+            </div>
+            <div class="relative h-2.5 w-full rounded-full bg-navy-900 border border-slate-800 overflow-hidden">
+              <div id="probFillBar" class="h-full w-0 rounded-full bg-gradient-to-r from-blue-600 via-sky-400 to-amber-400 transition-[width] duration-100"></div>
+              <div class="bar-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"></div>
+            </div>
+            <div id="probMedianNote" class="text-[10px] font-mono text-slate-500 flex items-center justify-between">
+              <span>50% chance @ 8.08M draws</span>
+              <span id="scannerLiveStatus">Ready to launch</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LAYER B: Jackpot Victory Stage (Cross-fades in place with 0px layout shift) -->
+        <div id="victoryStageView" class="col-start-1 row-start-1 z-10 flex flex-col justify-between gap-3 opacity-0 scale-95 pointer-events-none transition-all duration-300">
+          <!-- Victory Header -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">
+              ★ 5+2 Jackpot Hit
+            </span>
+            <span id="victoryLuckBadge" class="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-mono font-bold text-emerald-300">
+              Lucky Run
+            </span>
+          </div>
+
+          <!-- Payout Hero & Winning Line -->
+          <div class="rounded-xl bg-navy-950/85 border border-amber-400/40 p-3.5 text-center space-y-2 shadow-lg shadow-amber-500/10">
+            <div>
+              <div id="victoryTicketTitle" class="text-[11px] font-bold uppercase tracking-wider text-amber-200/80">Ticket #1 Jackpot Payout</div>
+              <div id="jackpotPayoutVal" class="text-2xl sm:text-3xl font-black font-mono text-amber-300 mt-0.5 tracking-tight">CHF 0</div>
+              <div id="victoryDrawMeta" class="text-[10px] font-mono text-slate-400 mt-0.5 truncate">Rollover Cycle • Solo Winner</div>
+            </div>
+            <div id="victoryBallsRow" class="flex items-center justify-center gap-1.5 flex-wrap pt-1.5 border-t border-slate-800/80"></div>
+          </div>
+
+          <!-- Compact Run Ledger -->
+          <div class="rounded-xl bg-navy-950/75 border border-slate-800/90 p-3 space-y-1.5 text-xs font-mono">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-sans text-slate-400">Draws / Time</span>
+              <span id="victoryDrawsTime" class="font-bold text-white truncate">0 (0y)</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-sans text-slate-400">Total Spent</span>
+              <span id="victorySpent" class="text-slate-300 truncate">CHF 0.00</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-sans text-slate-400">Total Won (All Tiers)</span>
+              <span id="victoryTotalWon" class="text-emerald-400 truncate">CHF 0.00</span>
+            </div>
+            <div class="border-t border-slate-800 pt-1.5 flex items-center justify-between gap-2">
+              <span class="font-sans font-semibold text-slate-300">Final Net Balance</span>
+              <span id="victoryNetBalance" class="font-extrabold text-emerald-300 truncate">CHF 0.00</span>
+            </div>
+          </div>
+
+          <!-- 1-Click Instant Retry Button -->
+          <button id="bannerResetBtn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-navy-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition cursor-pointer">
+            Run Another Simulation ↻
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Active Tickets Section -->
+    <section class="rounded-2xl bg-navy-900 border border-slate-800/90 p-5 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Your Active Tickets</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Click any ticket to customize its numbers. Blue matches EuroMillions; red ring matches Swiss 2nd Chance.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <button id="clearCustomBtn" class="hidden text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-300 transition cursor-pointer">
+            Reset Custom Tickets
+          </button>
+          <button id="sortTicketsBtn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-navy-950 hover:bg-navy-800 border border-slate-800 text-slate-300 transition cursor-pointer">
+            Sort: Ticket #
+          </button>
+          <span id="returnRateBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-navy-950 border border-slate-800 text-slate-400">
+            Return Rate: 0.0%
+          </span>
+        </div>
+      </div>
+
+      <div id="ticketsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Prize Breakdown Tables -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- EuroMillions 13 Tiers -->
+      <section class="lg:col-span-8 rounded-2xl bg-navy-900 border border-slate-800/90 p-5 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-blue-400">EuroMillions Prize Tiers (Official 13 Tiers)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">€17M–€250M (CHF 16M–235M) rollover cycle, right-skewed pari-mutuel pools &amp; crowd-split modeling.</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="py-2.5 pr-3">Tier</th>
+                <th class="py-2.5 px-3">Match</th>
+                <th class="py-2.5 px-3 hidden md:table-cell">Odds (1 line)</th>
+                <th class="py-2.5 px-3 hidden sm:table-cell">Typical Payout (CHF)</th>
+                <th class="py-2.5 px-3 text-right">Hits</th>
+                <th class="py-2.5 pl-3 text-right">Total Won</th>
+              </tr>
+            </thead>
+            <tbody id="emTierTableBody" class="divide-y divide-slate-800/60 font-mono">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Swiss 2nd Chance 3 Tiers -->
+      <section class="lg:col-span-4 rounded-2xl bg-navy-900 border border-rose-500/25 p-5 shadow-xl flex flex-col justify-between gap-4">
+        <div class="space-y-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-rose-400">Swiss 2nd Chance</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Independent Swiss draw of 5 numbers (1–50). Pari-mutuel pool (CHF 0.50 stake; 4-match capped at CHF 950).</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 pr-2">Match</th>
+                  <th class="py-2.5 px-2 hidden xl:table-cell">Odds</th>
+                  <th class="py-2.5 px-2">Payout (CHF)</th>
+                  <th class="py-2.5 px-2 text-right">Hits</th>
+                  <th class="py-2.5 pl-2 text-right">Total Won</th>
+                </tr>
+              </thead>
+              <tbody id="scTierTableBody" class="divide-y divide-slate-800/60 font-mono">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Swiss 2nd Chance Subtotal Card -->
+        <div class="rounded-xl bg-rose-500/10 border border-rose-500/20 p-4 space-y-1">
+          <div class="text-xs font-semibold text-rose-300 uppercase tracking-wider">2nd Chance Total Won</div>
+          <div id="scTotalWonDisplay" class="text-xl font-extrabold font-mono text-white">CHF 0</div>
+          <p class="text-[11px] text-rose-200/70">Included in your overall Total Won & Net Balance.</p>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- Custom Ticket Picker Modal -->
+  <div id="ticketModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="w-full max-w-xl rounded-2xl bg-navy-900 border border-slate-700/90 shadow-2xl overflow-hidden">
+      <!-- Modal Header & Ticket Slot Switcher -->
+      <div class="px-5 py-4 border-b border-slate-800 space-y-3 bg-navy-950/60">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h3 id="modalTitle" class="text-base sm:text-lg font-extrabold text-white">
+              Customize Ticket #<span id="modalTicketNum">1</span>
+            </h3>
+            <span id="modalCustomBadge" class="hidden px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              Custom
+            </span>
+          </div>
+          <button id="modalCloseBtn" class="w-8 h-8 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" aria-label="Close modal">
+            ✕
+          </button>
+        </div>
+
+        <!-- Quick Ticket Tabs (#1 .. #N) -->
+        <div id="modalTicketTabs" class="flex items-center gap-1.5 flex-wrap"></div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
+        <!-- Live Preview Strip -->
+        <div class="rounded-xl bg-navy-950/80 border border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5" id="modalPreviewBalls"></div>
+          <div class="flex items-center gap-2">
+            <button id="modalClearBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer">
+              Clear
+            </button>
+            <button id="modalQuickPickBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-xs font-semibold text-blue-300 transition cursor-pointer">
+              Quick Pick
+            </button>
+          </div>
+        </div>
+
+        <!-- 1–50 Main Numbers Grid -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Main Numbers (1–50)</span>
+            <span id="modalMainCount" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">5 / 5</span>
+          </div>
+          <div id="modalMainGrid" class="grid grid-cols-10 gap-1.5"></div>
+        </div>
+
+        <!-- 1–12 Lucky Stars Grid -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Lucky Stars (1–12)</span>
+            <span id="modalStarCount" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">2 / 2</span>
+          </div>
+          <div id="modalStarGrid" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5"></div>
+        </div>
+
+        <!-- Validation / Crowd Popularity Message -->
+        <div class="flex flex-wrap items-center justify-between gap-2 min-h-[1.25rem]">
+          <p id="modalValidationMsg" class="text-xs text-slate-400"></p>
+          <span id="modalCrowdBadge" class="hidden px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold"></span>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-navy-950/60 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <button id="modalUnpinBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">
+            Reset to Random
+          </button>
+        </div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="modalCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer">
+            Cancel
+          </button>
+          <button id="modalSaveBtn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-white shadow-md shadow-blue-900/40 transition cursor-pointer">
+            Save Ticket
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * EuroMillions + Swiss 2nd Chance Ultra-High-Performance Simulator
+     * - 128-bit sfc32 PRNG (period ~2^128, seeded via crypto.getRandomValues)
+     * - Embedded 64-bit WebAssembly SWAR Nibble Kernel (all 12 tickets matched in parallel in i64 registers,
+     *   66-entry L1-cached Star Pair LUT, Lemire fastrange, hardware ctz bit-scanning)
+     * - Pure-JS 32-bit SWAR Nibble Fallback Kernel (branchless 32+18 mask split)
+     * - Multi-Core Web Worker Pool with Sequential Block Ordering (100% statistically identical to single-thread)
+     * - Batched Exact/CLT Payout Sampling & Zero-Allocation Cached DOM Updates
+     */
+
+    // =========================================================================
+    // 1. CONSTANTS & PRIZE TIER DEFINITIONS (OFFICIAL POST-2020 + SWISSLOS)
+    // =========================================================================
+    const TICKET_COST = 3.50; // CHF 3.00 EuroMillions + CHF 0.50 mandatory Swiss 2nd Chance
+    const JACKPOT_BASE_ODDS = 139838160;
+    const WORKER_BATCH_SIZE = 200000;
+    const FX_CHF_PER_EUR = 0.94; // Typical SNB/ECB conversion rate for EUR common prize pool
+    const SWISS_TAX_THRESHOLD = 1000000; // BGS statutory CHF 1M tax-free threshold per single win
+    const SWISS_EFFECTIVE_TAX_RATE = 0.30; // ~30% avg federal/cantonal/municipal income tax on excess >1M
+
+    // Official 13 EuroMillions tiers (6th = 3+2★, 7th = 4+0 per 12-star rules)
+    // Calibrated to official SLE Common Prize Fund shares (€1.10/line pool * 0.94 CHF/EUR)
+    const EM_TIERS = [
+      { id: 0,  label: '1st',  main: 5, stars: 2, oddsText: '1 : 139,838,160', min: 15980000, max: 235000000, typical: 56700000, sigma: 0.55, euWinners: 0.30,    rangeText: '16M – 235M (med ~57M)' },
+      { id: 1,  label: '2nd',  main: 5, stars: 1, oddsText: '1 : 6,991,908',   min: 80000,    max: 2200000,   typical: 185000,   sigma: 0.48, euWinners: 4.5,     rangeText: '80k – 2.2M (avg ~235k)' },
+      { id: 2,  label: '3rd',  main: 5, stars: 0, oddsText: '1 : 3,107,515',   min: 8500,     max: 75000,     typical: 19500,    sigma: 0.44, euWinners: 10.2,    rangeText: '8.5k – 75k (avg ~21k)' },
+      { id: 3,  label: '4th',  main: 4, stars: 2, oddsText: '1 : 621,503',     min: 550,      max: 4200,      typical: 1250,     sigma: 0.38, euWinners: 51,      rangeText: '550 – 4,200 (avg ~1.3k)' },
+      { id: 4,  label: '5th',  main: 4, stars: 1, oddsText: '1 : 31,075',      min: 60,       max: 250,       typical: 112,      sigma: 0.28, euWinners: 1020,    rangeText: '60 – 250 (avg ~117)' },
+      { id: 5,  label: '6th',  main: 3, stars: 2, oddsText: '1 : 14,125',      min: 30,       max: 115,       typical: 54,       sigma: 0.26, euWinners: 2250,    rangeText: '30 – 115 (avg ~56)' },
+      { id: 6,  label: '7th',  main: 4, stars: 0, oddsText: '1 : 13,811',      min: 20,       max: 80,        typical: 37,       sigma: 0.25, euWinners: 2300,    rangeText: '20 – 80 (avg ~38)' },
+      { id: 7,  label: '8th',  main: 2, stars: 2, oddsText: '1 : 985',         min: 8.50,     max: 25,        typical: 13.10,    sigma: 0.22, euWinners: 32000,   rangeText: '8.50 – 25 (avg ~13.40)' },
+      { id: 8,  label: '9th',  main: 3, stars: 1, oddsText: '1 : 706',         min: 7.00,     max: 18,        typical: 10.50,    sigma: 0.20, euWinners: 45000,   rangeText: '7 – 18 (avg ~10.70)' },
+      { id: 9,  label: '10th', main: 3, stars: 0, oddsText: '1 : 314',         min: 6.00,     max: 14,        typical: 8.70,     sigma: 0.17, euWinners: 101000,  rangeText: '6 – 14 (avg ~8.85)' },
+      { id: 10, label: '11th', main: 1, stars: 2, oddsText: '1 : 188',         min: 4.50,     max: 11.50,     typical: 6.30,     sigma: 0.18, euWinners: 169000,  rangeText: '4.50 – 11.50 (avg ~6.45)' },
+      { id: 11, label: '12th', main: 2, stars: 1, oddsText: '1 : 49',          min: 4.00,     max: 8.00,      typical: 5.25,     sigma: 0.14, euWinners: 645000,  rangeText: '4.00 – 8.00 (avg ~5.30)' },
+      { id: 12, label: '13th', main: 2, stars: 0, oddsText: '1 : 22',          min: 3.10,     max: 5.40,      typical: 3.80,     sigma: 0.11, euWinners: 1450000, rangeText: '3.10 – 5.40 (avg ~3.85)' },
+    ];
+
+    // 3 Swiss 2nd Chance tiers (pari-mutuel CHF 0.50 stake; 4-match capped at CHF 950)
+    const SC_TIERS = [
+      { id: 0, label: '5 numbers', main: 5, oddsText: '1 : 2,118,760', min: 37500, max: 150000, typical: 150000, sigma: 0,    rangeText: '50k – 150k (150k pool)' },
+      { id: 1, label: '4 numbers', main: 4, oddsText: '1 : 9,417',     min: 450,   max: 950,    typical: 790,    sigma: 0.18, rangeText: '450 – 950 (cap 950)' },
+      { id: 2, label: '3 numbers', main: 3, oddsText: '1 : 214',       min: 19,    max: 44,     typical: 26.20,  sigma: 0.16, rangeText: '19 – 44 (avg ~26.50)' },
+    ];
+
+    // Calibrated payout bounds & moments (populated after PRNG setup via skewed pari-mutuel calibration)
+    const EM_MIN = new Float64Array(13);
+    const EM_MAX = new Float64Array(13);
+    const EM_TYPICAL = new Float64Array(13);
+    const EM_SIGMA = new Float64Array(13);
+    const EM_EU_WINNERS = new Float64Array(13);
+    const EM_MEAN = new Float64Array(13);
+    const EM_VAR = new Float64Array(13);
+    EM_TIERS.forEach((t, i) => {
+      EM_MIN[i] = t.min;
+      EM_MAX[i] = t.max;
+      EM_TYPICAL[i] = t.typical;
+      EM_SIGMA[i] = t.sigma;
+      EM_EU_WINNERS[i] = t.euWinners;
+    });
+
+    const SC_MIN = new Float64Array(3);
+    const SC_MAX = new Float64Array(3);
+    const SC_TYPICAL = new Float64Array(3);
+    const SC_SIGMA = new Float64Array(3);
+    const SC_MEAN = new Float64Array(3);
+    const SC_VAR = new Float64Array(3);
+    SC_TIERS.forEach((t, i) => {
+      SC_MIN[i] = t.min;
+      SC_MAX[i] = t.max;
+      SC_TYPICAL[i] = t.typical;
+      SC_SIGMA[i] = t.sigma;
+    });
+
+    // Embedded 882-byte 64-bit WebAssembly 2D Per-Ticket SWAR Nibble Kernel
+    // Records exact per-ticket tier hits (12x13 EM + 12x3 SC) inside L1 cache
+    const WASM_KERNEL_B64 = 'AGFzbQEAAAABBwFgAn9/AX8DAgEABQMBAAEHFQIGbWVtb3J5AgAIcnVuQmF0Y2gAAAq+BgG7BgINfwd+QQAoAtALIQJBACgC1AshA0EAKALYCyEEQQAoAtwLIQVBACEKQX8hCyAARQRAQQAPCwJAA0AgAiADaiAFaiEGIAVBAWohBSADIANBCXZzIQIgBCAEQQN0aiEDIARBFXcgBmohBCAGrUIyfkIgiKchB0IBIAethiEPIAdBA3QpAwAhEEEBIQkDQCACIANqIAVqIQYgBUEBaiEFIAMgA0EJdnMhAiAEIARBA3RqIQMgBEEVdyAGaiEEIAatQjJ+QiCIpyEHQgEgB62GIhMgD4NQBH8gDyAThCEPIBAgB0EDdCkDAHwhECAJQQFqIgkFIAkLQQVJDQALIAIgA2ogBWohBiAFQQFqIQUgAyADQQl2cyECIAQgBEEDdGohAyAEQRV3IAZqIQQgBq1CwgB+QiCIpyEIIBAgCEEDdCkDoAd8QubMmbPmzBmDIhRCAFIEQCAIQQN0KQOQAyEVA0AgFHqnQXxxIQwgECAMrYinQQ9xQQNsIBUgDK2Ip0EPcWosALALIg1BAnQgDEENbGoiDiAOKALgC0EBajYC4AsgDUUgAXEEQCAMQQJ2IQsLIBRCDyAMrYZCf4WDIhRCAFINAAsLIAIgA2ogBWohBiAFQQFqIQUgAyADQQl2cyECIAQgBEEDdGohAyAEQRV3IAZqIQQgBq1CMn5CIIinIQdCASAHrYYhESAHQQN0KQMAIRJBASEJA0AgAiADaiAFaiEGIAVBAWohBSADIANBCXZzIQIgBCAEQQN0aiEDIARBFXcgBmohBCAGrUIyfkIgiKchB0IBIAethiITIBGDUAR/IBEgE4QhESASIAdBA3QpAwB8IRIgCUEBaiIJBSAJC0EFSQ0ACyASQpGixIiRogR8QsSIkaLEiBGDIhRCAFIEQANAIBR6p0F8cSEMQQUgEiAMrYinQQ9xa0ECdCAMQQNsaiIOIA4oAtAQQQFqNgLQECAUIBRCAX2DIhRCAFINAAsLIApBAWohCiALQX9HDQEgCiAASQ0ACwtBACACNgLQC0EAIAM2AtQLQQAgBDYC2AtBACAFNgLcC0EAIA83A+ARQQAgETcD6BFBACAINgLwEUEAIAs2AvQRIAoL';
+
+    // =========================================================================
+    // 2. SHARED KERNEL FACTORY (USED BY BOTH WEB WORKERS & MAIN THREAD)
+    // =========================================================================
+    function createSimKernel(wasmB64, seedArr) {
+      const STAR_MASKS = new Uint16Array(66);
+      let sIdx = 0;
+      for (let i = 0; i < 12; i++) {
+        for (let j = i + 1; j < 12; j++) {
+          STAR_MASKS[sIdx++] = (1 << i) | (1 << j);
+        }
+      }
+
+      const EM_TIER_PAIRS = [
+        [5, 2], [5, 1], [5, 0], [4, 2], [4, 1], [3, 2], [4, 0],
+        [2, 2], [3, 1], [3, 0], [1, 2], [2, 1], [2, 0]
+      ];
+      const MATCH_TO_EM_TIER = new Int8Array(18).fill(-1);
+      for (let id = 0; id < 13; id++) {
+        MATCH_TO_EM_TIER[EM_TIER_PAIRS[id][0] * 3 + EM_TIER_PAIRS[id][1]] = id;
+      }
+
+      // Warm up 128-bit sfc32 seed by 16 rounds to avalanche initial entropy
+      let sA = seedArr[0] >>> 0;
+      let sB = seedArr[1] >>> 0;
+      let sC = seedArr[2] >>> 0;
+      let sD = (seedArr[3] || 1) >>> 0;
+      for (let i = 0; i < 16; i++) {
+        const t = (sA + sB + sD) >>> 0;
+        sD = (sD + 1) | 0;
+        sA = sB ^ (sB >>> 9);
+        sB = (sC + (sC << 3)) | 0;
+        sC = (((sC << 21) | (sC >>> 11)) + t) | 0;
+      }
+
+      // 1) Try 64-bit WebAssembly 2D Per-Ticket SWAR Nibble Kernel
+      try {
+        const binStr = atob(wasmB64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+
+        const mod = new WebAssembly.Module(bytes);
+        const inst = new WebAssembly.Instance(mod);
+        const { memory, runBatch: wasmRunBatch } = inst.exports;
+        const buf = memory.buffer;
+
+        const ballNib64 = new BigUint64Array(buf, 0, 50);
+        const starCount64 = new BigUint64Array(buf, 400, 66);
+        const starTwo64 = new BigUint64Array(buf, 928, 66);
+        const matchTier = new Int8Array(buf, 1456, 18);
+        const rngState = new Uint32Array(buf, 1488, 4);
+        const emHits = new Uint32Array(buf, 1504, 156); // 12 tickets * 13 EM tiers
+        const scHits = new Uint32Array(buf, 2128, 36);  // 12 tickets * 3 SC tiers
+        const out64 = new BigUint64Array(buf, 2272, 2);
+        const out32 = new Int32Array(buf, 2288, 2);
+
+        matchTier.set(MATCH_TO_EM_TIER);
+        rngState[0] = sA >>> 0;
+        rngState[1] = sB >>> 0;
+        rngState[2] = sC >>> 0;
+        rngState[3] = sD >>> 0;
+
+        function setTickets(tickets) {
+          ballNib64.fill(0n);
+          const tStars = new Uint16Array(tickets.length);
+          for (let i = 0; i < tickets.length; i++) {
+            const t = tickets[i];
+            const bit = 1n << BigInt(i * 4);
+            for (let k = 0; k < t.main.length; k++) {
+              ballNib64[t.main[k] - 1] |= bit;
+            }
+            tStars[i] = (1 << (t.stars[0] - 1)) | (1 << (t.stars[1] - 1));
+          }
+          for (let p = 0; p < 66; p++) {
+            const pm = STAR_MASKS[p];
+            let c64 = 0n;
+            let b64 = 0n;
+            for (let i = 0; i < tickets.length; i++) {
+              const m = pm & tStars[i];
+              const cnt = m === 0 ? 0n : ((m & (m - 1)) === 0 ? 1n : 2n);
+              const sh = BigInt(i * 4);
+              c64 |= cnt << sh;
+              if (cnt === 2n) b64 |= 1n << sh;
+            }
+            starCount64[p] = c64;
+            starTwo64[p] = b64;
+          }
+        }
+
+        function runBatch(maxDraws, stopOnJackpot) {
+          emHits.fill(0);
+          scHits.fill(0);
+          const drawsDone = wasmRunBatch(maxDraws, stopOnJackpot ? 1 : 0);
+          const mMask = out64[0];
+          const sMask = out64[1];
+          return {
+            drawsDone,
+            hitTicket: out32[1],
+            emHits,
+            scHits,
+            mainLo: Number(mMask & 0x1FFFFFFn),
+            mainHi: Number((mMask >> 25n) & 0x1FFFFFFn),
+            starMask: STAR_MASKS[out32[0]],
+            scLo: Number(sMask & 0x1FFFFFFn),
+            scHi: Number((sMask >> 25n) & 0x1FFFFFFn),
+          };
+        }
+
+        return { backend: 'wasm', setTickets, runBatch };
+      } catch (_err) {
+        // 2) Pure-JS 32-bit 2D Per-Ticket SWAR Nibble Fallback Kernel
+        const ballNibLo = new Uint32Array(50);
+        const ballNibHi = new Uint32Array(50);
+        const starCountLo = new Uint32Array(66);
+        const starCountHi = new Uint32Array(66);
+        const starTwoLo = new Uint32Array(66);
+        const starTwoHi = new Uint32Array(66);
+        const emHits = new Uint32Array(156); // 12 * 13
+        const scHits = new Uint32Array(36);  // 12 * 3
+        let hasHi = false;
+
+        function setTickets(tickets) {
+          ballNibLo.fill(0);
+          ballNibHi.fill(0);
+          hasHi = tickets.length > 8;
+          const tStars = new Uint16Array(tickets.length);
+          for (let i = 0; i < tickets.length; i++) {
+            const t = tickets[i];
+            const isHi = i >= 8;
+            const shift = (isHi ? (i - 8) : i) << 2;
+            const bit = 1 << shift;
+            for (let k = 0; k < t.main.length; k++) {
+              const n = t.main[k] - 1;
+              if (isHi) ballNibHi[n] |= bit;
+              else ballNibLo[n] |= bit;
+            }
+            tStars[i] = (1 << (t.stars[0] - 1)) | (1 << (t.stars[1] - 1));
+          }
+          for (let p = 0; p < 66; p++) {
+            const pm = STAR_MASKS[p];
+            let cLo = 0, cHi = 0, bLo = 0, bHi = 0;
+            for (let i = 0; i < tickets.length; i++) {
+              const m = pm & tStars[i];
+              const cnt = m === 0 ? 0 : ((m & (m - 1)) === 0 ? 1 : 2);
+              const shift = (i >= 8 ? (i - 8) : i) << 2;
+              if (i >= 8) {
+                cHi |= (cnt << shift);
+                if (cnt === 2) bHi |= (1 << shift);
+              } else {
+                cLo |= (cnt << shift);
+                if (cnt === 2) bLo |= (1 << shift);
+              }
+            }
+            starCountLo[p] = cLo >>> 0;
+            starCountHi[p] = cHi >>> 0;
+            starTwoLo[p] = bLo >>> 0;
+            starTwoHi[p] = bHi >>> 0;
+          }
+        }
+
+        function runBatch(maxDraws, stopOnJackpot) {
+          emHits.fill(0);
+          scHits.fill(0);
+          let a = sA, b = sB, c = sC, d = sD;
+          let mLo = 0, mHi = 0, starIdx = 0, sLo = 0, sHi = 0;
+          let drawsDone = 0;
+          let hitTicket = -1;
+
+          for (; drawsDone < maxDraws; drawsDone++) {
+            // 1. EuroMillions 5 from 50
+            let t = (a + b + d) >>> 0; d = (d + 1) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (((c << 21) | (c >>> 11)) + t) | 0;
+            let n = t % 50;
+            let bit = 1 << n;
+            let hm = -(n >>> 5);
+            mLo = bit & ~hm;
+            mHi = bit & hm;
+            let em0 = ballNibLo[n];
+            let em1 = ballNibHi[n];
+
+            let picked = 1;
+            while (picked < 5) {
+              t = (a + b + d) >>> 0; d = (d + 1) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (((c << 21) | (c >>> 11)) + t) | 0;
+              n = t % 50;
+              bit = 1 << n;
+              hm = -(n >>> 5);
+              if ((((mLo & ~hm) | (mHi & hm)) & bit) === 0) {
+                mLo |= bit & ~hm;
+                mHi |= bit & hm;
+                em0 = (em0 + ballNibLo[n]) | 0;
+                em1 = (em1 + ballNibHi[n]) | 0;
+                picked++;
+              }
+            }
+
+            // 2. Lucky Stars via 66-entry LUT
+            t = (a + b + d) >>> 0; d = (d + 1) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (((c << 21) | (c >>> 11)) + t) | 0;
+            starIdx = t % 66;
+
+            let win0 = (em0 + starTwoLo[starIdx]) & 0x66666666;
+            if (win0 !== 0) {
+              const scCount = starCountLo[starIdx];
+              do {
+                const nib = (31 - Math.clz32(win0)) & ~3;
+                const tIdx = nib >>> 2;
+                const tier = MATCH_TO_EM_TIER[((em0 >>> nib) & 0xF) * 3 + ((scCount >>> nib) & 0xF)];
+                emHits[tIdx * 13 + tier]++;
+                if (tier === 0 && stopOnJackpot) hitTicket = tIdx;
+                win0 &= ~(0xF << nib);
+              } while (win0 !== 0);
+            }
+            if (hasHi) {
+              let win1 = (em1 + starTwoHi[starIdx]) & 0x00006666;
+              if (win1 !== 0) {
+                const scCount = starCountHi[starIdx];
+                do {
+                  const nib = (31 - Math.clz32(win1)) & ~3;
+                  const tIdx = 8 + (nib >>> 2);
+                  const tier = MATCH_TO_EM_TIER[((em1 >>> nib) & 0xF) * 3 + ((scCount >>> nib) & 0xF)];
+                  emHits[tIdx * 13 + tier]++;
+                  if (tier === 0 && stopOnJackpot) hitTicket = tIdx;
+                  win1 &= ~(0xF << nib);
+                } while (win1 !== 0);
+              }
+            }
+
+            // 3. Swiss 2nd Chance 5 from 50
+            t = (a + b + d) >>> 0; d = (d + 1) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (((c << 21) | (c >>> 11)) + t) | 0;
+            n = t % 50;
+            bit = 1 << n;
+            hm = -(n >>> 5);
+            sLo = bit & ~hm;
+            sHi = bit & hm;
+            let sc0 = ballNibLo[n];
+            let sc1 = ballNibHi[n];
+
+            picked = 1;
+            while (picked < 5) {
+              t = (a + b + d) >>> 0; d = (d + 1) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (((c << 21) | (c >>> 11)) + t) | 0;
+              n = t % 50;
+              bit = 1 << n;
+              hm = -(n >>> 5);
+              if ((((sLo & ~hm) | (sHi & hm)) & bit) === 0) {
+                sLo |= bit & ~hm;
+                sHi |= bit & hm;
+                sc0 = (sc0 + ballNibLo[n]) | 0;
+                sc1 = (sc1 + ballNibHi[n]) | 0;
+                picked++;
+              }
+            }
+
+            let scWin0 = (sc0 + 0x11111111) & 0x44444444;
+            if (scWin0 !== 0) {
+              do {
+                const nib = (31 - Math.clz32(scWin0)) & ~3;
+                scHits[(nib >>> 2) * 3 + (5 - ((sc0 >>> nib) & 0xF))]++;
+                scWin0 &= scWin0 - 1;
+              } while (scWin0 !== 0);
+            }
+            if (hasHi) {
+              let scWin1 = (sc1 + 0x00001111) & 0x00004444;
+              if (scWin1 !== 0) {
+                do {
+                  const nib = (31 - Math.clz32(scWin1)) & ~3;
+                  scHits[(8 + (nib >>> 2)) * 3 + (5 - ((sc1 >>> nib) & 0xF))]++;
+                  scWin1 &= scWin1 - 1;
+                } while (scWin1 !== 0);
+              }
+            }
+
+            if (hitTicket !== -1) {
+              drawsDone++;
+              break;
+            }
+          }
+
+          sA = a >>> 0; sB = b >>> 0; sC = c >>> 0; sD = d >>> 0;
+          return {
+            drawsDone,
+            hitTicket,
+            emHits,
+            scHits,
+            mainLo: mLo & 0x1FFFFFF,
+            mainHi: ((mLo >>> 25) | (mHi << 7)) & 0x1FFFFFF,
+            starMask: STAR_MASKS[starIdx],
+            scLo: sLo & 0x1FFFFFF,
+            scHi: ((sLo >>> 25) | (sHi << 7)) & 0x1FFFFFF,
+          };
+        }
+
+        return { backend: 'js-swar', setTickets, runBatch };
+      }
+    }
+
+    // Inline Web Worker entry point (serialized into a Blob URL)
+    function simulationWorkerEntry() {
+      let kernel = null;
+      let activeEpoch = -1;
+
+      self.onmessage = function (e) {
+        const msg = e.data;
+        if (msg.type === 'init') {
+          kernel = createSimKernel(WASM_KERNEL_B64, msg.seed);
+          kernel.setTickets(msg.tickets);
+        } else if (msg.type === 'tickets') {
+          if (kernel) kernel.setTickets(msg.tickets);
+        } else if (msg.type === 'epoch') {
+          activeEpoch = msg.epoch;
+        } else if (msg.type === 'batch') {
+          if (!kernel || msg.epoch !== activeEpoch) return;
+          const res = kernel.runBatch(msg.count, true);
+          if (msg.epoch !== activeEpoch) return;
+
+          const out = new Int32Array(201); // 9 header + 156 EM + 36 SC
+          out[0] = msg.epoch;
+          out[1] = msg.blockId;
+          out[2] = res.drawsDone;
+          out[3] = res.hitTicket;
+          out[4] = res.mainLo;
+          out[5] = res.mainHi;
+          out[6] = res.starMask;
+          out[7] = res.scLo;
+          out[8] = res.scHi;
+          out.set(res.emHits, 9);
+          out.set(res.scHits, 165);
+          self.postMessage(out, [out.buffer]);
+        }
+      };
+    }
+
+    // =========================================================================
+    // 3. MAIN-THREAD 128-BIT PRNG & BITWISE HELPERS (TICKETS & PAYOUTS)
+    // =========================================================================
+    function makeRandomSeed4() {
+      const arr = new Uint32Array(4);
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+        crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < 4; i++) {
+          arr[i] = ((Math.random() * 0x100000000) ^ (Date.now() + i * 0x9e3779b9)) >>> 0;
+        }
+      }
+      if ((arr[0] | arr[1] | arr[2] | arr[3]) === 0) arr[3] = 1;
+      return arr;
+    }
+
+    const uiSeed = makeRandomSeed4();
+    let uiA = uiSeed[0], uiB = uiSeed[1], uiC = uiSeed[2], uiD = uiSeed[3];
+
+    function nextUiUint32() {
+      const t = (uiA + uiB + uiD) >>> 0;
+      uiD = (uiD + 1) | 0;
+      uiA = uiB ^ (uiB >>> 9);
+      uiB = (uiC + (uiC << 3)) | 0;
+      uiC = (((uiC << 21) | (uiC >>> 11)) + t) | 0;
+      return t;
+    }
+
+    function nextUniform01() {
+      return nextUiUint32() * 2.3283064365386963e-10;
+    }
+
+    function roundRappen(val) {
+      return Math.round(val * 20) / 20;
+    }
+
+    function clampNum(val, lo, hi) {
+      return val < lo ? lo : (val > hi ? hi : val);
+    }
+
+    // Marsaglia polar normal generator for skewed pari-mutuel draws & O(1) CLT batch sums
+    let spareNormal = 0;
+    let hasSpareNormal = false;
+    function nextNormal() {
+      if (hasSpareNormal) {
+        hasSpareNormal = false;
+        return spareNormal;
+      }
+      let u = 0, v = 0, s = 0;
+      do {
+        u = nextUiUint32() * 4.656612873077393e-10 - 1.0;
+        v = nextUiUint32() * 4.656612873077393e-10 - 1.0;
+        s = u * u + v * v;
+      } while (s >= 1.0 || s === 0.0);
+      const mul = Math.sqrt(-2.0 * Math.log(s) / s);
+      spareNormal = v * mul;
+      hasSpareNormal = true;
+      return u * mul;
+    }
+
+    function samplePoisson(lambda) {
+      if (lambda <= 0) return 0;
+      if (lambda > 30) {
+        return Math.max(0, Math.round(lambda + Math.sqrt(lambda) * nextNormal()));
+      }
+      const L = Math.exp(-lambda);
+      let k = 0;
+      let p = 1.0;
+      do {
+        k++;
+        p *= Math.max(1e-12, nextUniform01());
+      } while (p > L);
+      return k - 1;
+    }
+
+    // =========================================================================
+    // 3B. MARKOV ROLLOVER CYCLE, PARI-MUTUEL CROWD MODEL & CALIBRATED PAYOUTS
+    // =========================================================================
+    const ROLLOVER_TABLE_SIZE = 16384; // Power-of-2 stationary European rollover table
+    const ROLLOVER_POT_CHF = new Float64Array(ROLLOVER_TABLE_SIZE);
+    const ROLLOVER_LAMBDA = new Float32Array(ROLLOVER_TABLE_SIZE);
+    const ROLLOVER_DRAW_NUM = new Uint8Array(ROLLOVER_TABLE_SIZE);
+    const ROLLOVER_FLAGS = new Uint8Array(ROLLOVER_TABLE_SIZE); // bit 0 = Superdraw, bit 1 = €250M Cap
+
+    (function buildStationaryRolloverTable() {
+      const BASE_EUR = 17e6;
+      const SUPER_EUR = 130e6;
+      const CAP_EUR = 250e6;
+      let potEur = BASE_EUR;
+      let drawInCycle = 1;
+      let cappedDraws = 0;
+      let isSuperCycle = false;
+
+      const totalSteps = ROLLOVER_TABLE_SIZE + 512;
+      for (let step = 0; step < totalSteps; step++) {
+        const isFriday = (step & 1) === 1;
+        const baseSales = isFriday ? 31e6 : 22e6;
+        const hype = Math.pow(Math.max(0, (potEur - BASE_EUR) / (CAP_EUR - BASE_EUR)), 1.25) * 38e6;
+        const sales = baseSales + hype * (0.9 + 0.2 * nextUniform01());
+
+        const poolEur = sales * 1.10; // Official €1.10/line Common Prize Fund contribution
+        const tier1Share = drawInCycle <= 5 ? 0.50 : 0.42;
+        if (drawInCycle > 1) {
+          potEur = Math.min(CAP_EUR, potEur + poolEur * tier1Share);
+        }
+        const atCap = potEur >= CAP_EUR - 1;
+        if (atCap) cappedDraws++;
+
+        const lam = sales / JACKPOT_BASE_ODDS;
+        if (step >= 512) {
+          const idx = step - 512;
+          ROLLOVER_POT_CHF[idx] = Math.round(potEur * FX_CHF_PER_EUR);
+          ROLLOVER_LAMBDA[idx] = lam;
+          ROLLOVER_DRAW_NUM[idx] = Math.min(255, drawInCycle);
+          ROLLOVER_FLAGS[idx] = (isSuperCycle ? 1 : 0) | (atCap ? 2 : 0);
+        }
+
+        const winners = samplePoisson(lam);
+        if (winners > 0 || cappedDraws >= 5) {
+          isSuperCycle = nextUniform01() < 0.065; // Reserve-fund €130M Superdraws (~4–5x/yr)
+          potEur = isSuperCycle ? SUPER_EUR : BASE_EUR;
+          drawInCycle = 1;
+          cappedDraws = 0;
+        } else {
+          drawInCycle++;
+        }
+      }
+    })();
+
+    // Empirical human number-popularity model (~55% Quick-Pick floor + ~45% human choice bias)
+    const BALL_HUMAN_WEIGHT = new Float32Array(51);
+    for (let n = 1; n <= 50; n++) {
+      let w = n <= 12 ? 1.23 : (n <= 31 ? 1.09 : 0.765);
+      if (n === 7 || n === 11 || n === 13 || n === 17 || n === 23) w *= 1.07;
+      BALL_HUMAN_WEIGHT[n] = w;
+    }
+
+    function computeTicketCrowdProfile(mainArr, starsArr) {
+      let humanProd = 1.0;
+      let ballSum = 0.0;
+      for (let i = 0; i < 5; i++) {
+        const w = BALL_HUMAN_WEIGHT[mainArr[i]];
+        humanProd *= w;
+        ballSum += w;
+      }
+
+      // Check human grid/sequence patterns (sorted ascending)
+      const d0 = mainArr[1] - mainArr[0];
+      const d1 = mainArr[2] - mainArr[1];
+      const d2 = mainArr[3] - mainArr[2];
+      const d3 = mainArr[4] - mainArr[3];
+      let adjPairs = 0;
+      if (d0 === 1) adjPairs++;
+      if (d1 === 1) adjPairs++;
+      if (d2 === 1) adjPairs++;
+      if (d3 === 1) adjPairs++;
+
+      if (adjPairs === 4) {
+        humanProd *= mainArr[0] === 1 ? 36.0 : 18.0; // e.g. 1-2-3-4-5
+      } else if (adjPairs === 3) {
+        humanProd *= 4.8;
+      } else if (d0 === d1 && d1 === d2 && d2 === d3) {
+        humanProd *= 6.5; // Arithmetic progression (e.g. 5-10-15-20-25 or column 1-11-21-31-41)
+      } else if (adjPairs === 2) {
+        humanProd *= 1.55;
+      }
+
+      // Mild Lucky Star preference (e.g. 7, 3, 1-2)
+      let starFactor = 1.0;
+      if (starsArr[0] === 1 && starsArr[1] === 2) starFactor = 1.18;
+      else if (starsArr[0] === 7 || starsArr[1] === 7) starFactor = 1.10;
+      else if (starsArr[0] >= 9 && starsArr[1] >= 10) starFactor = 0.90;
+
+      const mainCrowd = clampNum(0.55 + 0.45 * humanProd, 0.62, 22.0);
+      const fullCrowd = clampNum(0.55 + 0.45 * humanProd * starFactor, 0.60, 25.0);
+      const ballCrowd = clampNum(0.55 + 0.45 * (ballSum / 5.0), 0.85, 1.18);
+      return { fullCrowd, mainCrowd, ballCrowd };
+    }
+
+    function tierCrowdMultiplier(tierId, fullCrowd, ballCrowd) {
+      if (tierId <= 6) {
+        const euW = EM_EU_WINNERS[tierId];
+        return (1.0 + euW) / (1.0 + euW * fullCrowd);
+      }
+      return 1.0 / ballCrowd;
+    }
+
+    function sampleSingleEmHitGross(tierId, fullCrowd, ballCrowd) {
+      const min = EM_MIN[tierId];
+      const max = EM_MAX[tierId];
+      let raw = 0;
+      if (tierId === 1 && nextUniform01() < 0.02) {
+        // ~2% of draws are at the €250M cap where excess pool overflows into 5+1!
+        raw = 950000 * Math.exp(0.32 * nextNormal());
+      } else {
+        raw = EM_TYPICAL[tierId] * Math.exp(EM_SIGMA[tierId] * nextNormal());
+      }
+      raw *= tierCrowdMultiplier(tierId, fullCrowd, ballCrowd);
+      return roundRappen(clampNum(raw, min, max));
+    }
+
+    function sampleSingleScHit(scId, mainCrowd, sameMainExtra) {
+      if (scId === 0) {
+        const coWinners = samplePoisson(0.55 * mainCrowd) + sameMainExtra;
+        return roundRappen(Math.max(SC_MIN[0], 150000 / (1 + coWinners)));
+      }
+      if (scId === 1) {
+        const mult = (1.0 + 160.0) / (1.0 + 160.0 * mainCrowd);
+        const raw = SC_TYPICAL[1] * Math.exp(SC_SIGMA[1] * nextNormal()) * mult;
+        return roundRappen(clampNum(raw, SC_MIN[1], SC_MAX[1]));
+      }
+      const raw = SC_TYPICAL[2] * Math.exp(SC_SIGMA[2] * nextNormal());
+      return roundRappen(clampNum(raw, SC_MIN[2], SC_MAX[2]));
+    }
+
+    // Calibrate exact baseline mean & variance for O(1) CLT batch evaluation (crowd = 1.0)
+    (function calibrateTierMoments() {
+      const SAMPLES = 4096;
+      for (let t = 1; t < 13; t++) {
+        let sum = 0, sumSq = 0;
+        for (let i = 0; i < SAMPLES; i++) {
+          const x = sampleSingleEmHitGross(t, 1.0, 1.0);
+          sum += x;
+          sumSq += x * x;
+        }
+        EM_MEAN[t] = sum / SAMPLES;
+        EM_VAR[t] = Math.max(0.01, sumSq / SAMPLES - EM_MEAN[t] * EM_MEAN[t]);
+      }
+      EM_MEAN[0] = 62000000;
+      EM_VAR[0] = 1e14;
+
+      for (let s = 0; s < 3; s++) {
+        let sum = 0, sumSq = 0;
+        for (let i = 0; i < SAMPLES; i++) {
+          const x = sampleSingleScHit(s, 1.0, 0);
+          sum += x;
+          sumSq += x * x;
+        }
+        SC_MEAN[s] = sum / SAMPLES;
+        SC_VAR[s] = Math.max(0.01, sumSq / SAMPLES - SC_MEAN[s] * SC_MEAN[s]);
+      }
+    })();
+
+    function computeSwissTaxOnSingleWin(grossWin) {
+      return grossWin > SWISS_TAX_THRESHOLD
+        ? roundRappen((grossWin - SWISS_TAX_THRESHOLD) * SWISS_EFFECTIVE_TAX_RATE)
+        : 0;
+    }
+
+    function sampleEmTierBatchGrossAndTax(tierId, hits, fullCrowd, ballCrowd) {
+      if (hits <= 0) return { gross: 0, tax: 0 };
+      if (hits <= 16 || tierId === 1) {
+        let grossSum = 0;
+        let taxSum = 0;
+        for (let k = 0; k < hits; k++) {
+          const g = sampleSingleEmHitGross(tierId, fullCrowd, ballCrowd);
+          grossSum += g;
+          if (g > SWISS_TAX_THRESHOLD) taxSum += computeSwissTaxOnSingleWin(g);
+        }
+        return { gross: roundRappen(grossSum), tax: roundRappen(taxSum) };
+      }
+      const mult = tierCrowdMultiplier(tierId, fullCrowd, ballCrowd);
+      const mean = EM_MEAN[tierId] * mult;
+      const variance = EM_VAR[tierId] * mult * mult;
+      const loBound = hits * EM_MIN[tierId];
+      const hiBound = hits * EM_MAX[tierId];
+      const sum = roundRappen(hits * mean + Math.sqrt(hits * variance) * nextNormal());
+      return { gross: clampNum(sum, loBound, hiBound), tax: 0 };
+    }
+
+    function sampleScTierBatchPayout(scId, hits, mainCrowd, sameMainExtra) {
+      if (hits <= 0) return 0;
+      if (hits <= 16 || scId === 0) {
+        let sum = 0;
+        for (let k = 0; k < hits; k++) {
+          sum += sampleSingleScHit(scId, mainCrowd, sameMainExtra);
+        }
+        return roundRappen(sum);
+      }
+      const mult = scId === 1 ? ((1.0 + 160.0) / (1.0 + 160.0 * mainCrowd)) : 1.0;
+      const mean = Math.min(SC_MAX[scId], SC_MEAN[scId] * mult);
+      const variance = SC_VAR[scId] * mult * mult;
+      const loBound = hits * SC_MIN[scId];
+      const hiBound = hits * SC_MAX[scId];
+      const sum = roundRappen(hits * mean + Math.sqrt(hits * variance) * nextNormal());
+      return clampNum(sum, loBound, hiBound);
+    }
+
+    function sampleRealisticJackpotOutcome(fullCrowd) {
+      const idx = nextUiUint32() & (ROLLOVER_TABLE_SIZE - 1);
+      const potChf = ROLLOVER_POT_CHF[idx];
+      const baseLam = ROLLOVER_LAMBDA[idx];
+      const coWinners = samplePoisson(baseLam * fullCrowd);
+      const grossPayout = roundRappen(potChf / (1 + coWinners));
+      const taxAmount = computeSwissTaxOnSingleWin(grossPayout);
+      const flags = ROLLOVER_FLAGS[idx];
+      return {
+        potChf,
+        grossPayout,
+        taxAmount,
+        coWinners,
+        cycleDraw: ROLLOVER_DRAW_NUM[idx],
+        isSuper: (flags & 1) !== 0,
+        isCap: (flags & 2) !== 0,
+      };
+    }
+
+    function draw5From50Masks() {
+      let lo = 0, hi = 0, count = 0;
+      while (count < 5) {
+        const n = nextUiUint32() % 50;
+        if (n < 25) {
+          const bit = 1 << n;
+          if ((lo & bit) === 0) { lo |= bit; count++; }
+        } else {
+          const bit = 1 << (n - 25);
+          if ((hi & bit) === 0) { hi |= bit; count++; }
+        }
+      }
+      return { lo, hi };
+    }
+
+    function draw2From12Mask() {
+      const s1 = nextUiUint32() % 12;
+      let s2 = nextUiUint32() % 12;
+      while (s2 === s1) s2 = nextUiUint32() % 12;
+      return (1 << s1) | (1 << s2);
+    }
+
+    // Fast bit-scanning decoders (visit only set bits in ascending order)
+    function decodeMainMasksInto(lo, hi, out5) {
+      let idx = 0;
+      while (lo !== 0) {
+        const lsb = lo & -lo;
+        out5[idx++] = (31 - Math.clz32(lsb)) + 1;
+        lo ^= lsb;
+      }
+      while (hi !== 0) {
+        const lsb = hi & -hi;
+        out5[idx++] = (31 - Math.clz32(lsb)) + 26;
+        hi ^= lsb;
+      }
+    }
+
+    function decodeStarMaskInto(mask, out2) {
+      let idx = 0;
+      while (mask !== 0) {
+        const lsb = mask & -mask;
+        out2[idx++] = (31 - Math.clz32(lsb)) + 1;
+        mask ^= lsb;
+      }
+    }
+
+    function masksToMainArray(lo, hi) {
+      const arr = [0, 0, 0, 0, 0];
+      decodeMainMasksInto(lo, hi, arr);
+      return arr;
+    }
+
+    function maskToStarArray(mask) {
+      const arr = [0, 0];
+      decodeStarMaskInto(mask, arr);
+      return arr;
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE & WORKER POOL
+    // =========================================================================
+    let ticketCount = 12;
+    const ticketPool = new Array(12).fill(null); // Persistent 12-slot pool preserving custom tickets
+    let tickets = [];
+    let applySwissTax = true; // BGS Swiss lottery tax (>CHF 1M) enabled by default
+
+    const DAYS_PER_YEAR = 365.2425; // Exact Gregorian calendar mean year
+    const DRAWS_PER_DAY = 2 / 7;    // Strictly every Tuesday & Friday
+    const DRAWS_PER_YEAR = DAYS_PER_YEAR * DRAWS_PER_DAY; // ~104.355 draws/year
+    const LIFETIME_YEARS = 80;
+    const LIFETIME_DRAWS = Math.round(LIFETIME_YEARS * DRAWS_PER_YEAR); // 8,348 draws
+
+    const SPEED_METRICS = {
+      draws: {
+        unitShort: 'draws/s',
+        steps: [1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 15000, 25000, 50000, 75000, 100000, 250000, 500000, 1000000],
+        presets: [
+          { value: 1, label: '1' },
+          { value: 10, label: '10' },
+          { value: 100, label: '100' },
+          { value: 1000, label: '1k' },
+          { value: 10000, label: '10k' },
+          { value: 100000, label: '100k' },
+          { value: 1000000, label: '1M' },
+        ],
+        defaultIndex: 14, // 100 draws/s
+      },
+      days: {
+        unitShort: 'days/s',
+        steps: [1, 2, 3, 4, 5, 7, 10, 14, 15, 20, 25, 30, 45, 60, 75, 90, 100, 120, 150, 180, 200, 250, 300, 365, 500, 730, 1000],
+        presets: [
+          { value: 1, label: '1d' },
+          { value: 7, label: '7d' },
+          { value: 30, label: '30d' },
+          { value: 90, label: '90d' },
+          { value: 365, label: '1y (365d)' },
+          { value: 1000, label: '1,000d' },
+        ],
+        defaultIndex: 11, // 30 days/s
+      },
+      years: {
+        unitShort: 'yrs/s',
+        steps: [1, 2, 3, 5, 8, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 250, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 25000, 50000, 100000],
+        presets: [
+          { value: 1, label: '1y' },
+          { value: 10, label: '10y' },
+          { value: 100, label: '100y' },
+          { value: 1000, label: '1,000y' },
+          { value: 10000, label: '10k y' },
+          { value: 100000, label: '100k y' },
+        ],
+        defaultIndex: 12, // 100 yrs/s
+      },
+    };
+
+    let speedMetric = 'warp'; // 'draws' | 'days' | 'years' | 'warp'
+    let lastSliderMetric = 'years';
+    const speedIndices = {
+      draws: SPEED_METRICS.draws.defaultIndex,
+      days: SPEED_METRICS.days.defaultIndex,
+      years: SPEED_METRICS.years.defaultIndex,
+    };
+
+    let isRunning = false;
+    let jackpotHit = false;
+    let rafId = null;
+
+    // Simulation metrics (tracking both Gross and Swiss >1M Tax so toggling is instant)
+    let totalDraws = 0;
+    let totalSpent = 0;
+    let totalWonEMGross = 0;
+    let totalEmTax = 0;
+    let totalWonSC = 0;
+
+    const emHits = new Float64Array(13);
+    const emWonGross = new Float64Array(13);
+    const emTax = new Float64Array(13);
+    const scHits = new Float64Array(3);
+    const scWon = new Float64Array(3);
+
+    // Per-ticket telemetry & crowd factors (12 persistent slots)
+    const tkDraws = new Float64Array(12);
+    const tkSpent = new Float64Array(12);
+    const tkWonGross = new Float64Array(12);
+    const tkTax = new Float64Array(12);
+    const tkHits = new Float64Array(12);
+    const tkBestEmTier = new Int8Array(12).fill(99);
+    const tkBestScTier = new Int8Array(12).fill(99);
+    const tkFullCrowd = new Float32Array(12).fill(1.0);
+    const tkMainCrowd = new Float32Array(12).fill(1.0);
+    const tkBallCrowd = new Float32Array(12).fill(1.0);
+    const tkSameMainExtra = new Uint8Array(12);
+    let ticketSortMode = 'index'; // 'index' | 'roi'
+    let lastTicketLiveRenderTime = 0;
+
+    function getEffectiveTotalWonEM() {
+      return applySwissTax ? (totalWonEMGross - totalEmTax) : totalWonEMGross;
+    }
+    function getEffectiveEmTierWon(tierId) {
+      return applySwissTax ? (emWonGross[tierId] - emTax[tierId]) : emWonGross[tierId];
+    }
+    function getEffectiveTicketWon(slotIdx) {
+      return applySwissTax ? (tkWonGross[slotIdx] - tkTax[slotIdx]) : tkWonGross[slotIdx];
+    }
+    function getEffectiveJackpotPayout() {
+      if (!lastJackpotMeta) return 0;
+      return applySwissTax
+        ? (lastJackpotMeta.grossPayout - lastJackpotMeta.taxAmount)
+        : lastJackpotMeta.grossPayout;
+    }
+
+    function resetSingleTicketStats(slotIdx) {
+      tkDraws[slotIdx] = 0;
+      tkSpent[slotIdx] = 0;
+      tkWonGross[slotIdx] = 0;
+      tkTax[slotIdx] = 0;
+      tkHits[slotIdx] = 0;
+      tkBestEmTier[slotIdx] = 99;
+      tkBestScTier[slotIdx] = 99;
+    }
+
+    function resetAllTicketStats() {
+      tkDraws.fill(0);
+      tkSpent.fill(0);
+      tkWonGross.fill(0);
+      tkTax.fill(0);
+      tkHits.fill(0);
+      tkBestEmTier.fill(99);
+      tkBestScTier.fill(99);
+    }
+
+    // Latest draw masks & Jackpot rollover metadata
+    let hasLatestDraw = false;
+    const latestDraw = { mainLo: 0, mainHi: 0, starMask: 0, scLo: 0, scHi: 0 };
+    let winningTicketIndex = -1;
+    let lastJackpotMeta = null;
+
+    // Speed & frame-pacing tracking
+    let runStartTime = 0;
+    let drawsAtRunStart = 0;
+    let lastSpeedCheckTime = 0;
+    let drawsSinceLastCheck = 0;
+    let currentDrawsPerSec = 0;
+    let lastFrameTime = 0;
+    let speedCarryDraws = 0;
+
+    // Local kernel (for Step, Normal, Fast, and single-thread fallback)
+    const localKernel = createSimKernel(WASM_KERNEL_B64, makeRandomSeed4());
+
+    // Multi-core Web Worker pool with ordered block commit
+    const workerPool = [];
+    let workersAvailable = false;
+    let runEpoch = 0;
+    let nextDispatchBlock = 0;
+    let nextCommitBlock = 0;
+    let winningBlockId = Infinity;
+    const pendingBlocks = new Map();
+
+    function initWorkerPool() {
+      try {
+        const hwThreads = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 24));
+        const workerSrc =
+          `const WASM_KERNEL_B64 = ${JSON.stringify(WASM_KERNEL_B64)};\n` +
+          `${createSimKernel.toString()}\n` +
+          `(${simulationWorkerEntry.toString()})();`;
+        const blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+
+        for (let i = 0; i < hwThreads; i++) {
+          const w = new Worker(blobUrl);
+          w.onmessage = (e) => handleWorkerBatchResult(w, e.data);
+          w.onerror = () => {
+            workersAvailable = false;
+          };
+          w.postMessage({
+            type: 'init',
+            seed: makeRandomSeed4(),
+            tickets,
+          });
+          workerPool.push(w);
+        }
+        URL.revokeObjectURL(blobUrl);
+        workersAvailable = workerPool.length > 0;
+
+        const elSub = document.getElementById('engineSubtitle');
+        if (elSub) {
+          const backendLabel = localKernel.backend === 'wasm' ? '64-Bit WASM SWAR' : '32-Bit SWAR';
+          elSub.textContent = `Draw until 5+2 Jackpot • CHF 3.50 / ticket • Official Rules • ${backendLabel} (${hwThreads} Threads)`;
+        }
+      } catch (_err) {
+        workersAvailable = false;
+      }
+    }
+
+    function startWorkersForWarp() {
+      if (!workersAvailable) return;
+      runEpoch++;
+      nextDispatchBlock = 0;
+      nextCommitBlock = 0;
+      winningBlockId = Infinity;
+      pendingBlocks.clear();
+
+      for (let i = 0; i < workerPool.length; i++) {
+        const w = workerPool[i];
+        w.postMessage({ type: 'epoch', epoch: runEpoch });
+        // Double-buffer 2 sequential blocks per worker to eliminate postMessage idle gaps
+        w.postMessage({ type: 'batch', epoch: runEpoch, blockId: nextDispatchBlock++, count: WORKER_BATCH_SIZE });
+        w.postMessage({ type: 'batch', epoch: runEpoch, blockId: nextDispatchBlock++, count: WORKER_BATCH_SIZE });
+      }
+    }
+
+    function haltWorkers() {
+      runEpoch++;
+      pendingBlocks.clear();
+      winningBlockId = Infinity;
+      if (!workersAvailable) return;
+      for (let i = 0; i < workerPool.length; i++) {
+        workerPool[i].postMessage({ type: 'epoch', epoch: runEpoch });
+      }
+    }
+
+    function commitBatchResult(drawsDone, hitTicket, mainLo, mainHi, starMask, scLo, scHi, batchEmHits, batchScHits, emOffset, scOffset) {
+      totalDraws += drawsDone;
+      drawsSinceLastCheck += drawsDone;
+      const lineSpend = drawsDone * TICKET_COST;
+      totalSpent += lineSpend * ticketCount;
+
+      for (let tIdx = 0; tIdx < ticketCount; tIdx++) {
+        tkDraws[tIdx] += drawsDone;
+        tkSpent[tIdx] += lineSpend;
+        const fullCrowd = tkFullCrowd[tIdx];
+        const mainCrowd = tkMainCrowd[tIdx];
+        const ballCrowd = tkBallCrowd[tIdx];
+        const sameMainExtra = tkSameMainExtra[tIdx];
+
+        const emBase = emOffset + tIdx * 13;
+        for (let t = 0; t < 13; t++) {
+          const h = batchEmHits[emBase + t];
+          if (h > 0) {
+            emHits[t] += h;
+            tkHits[tIdx] += h;
+            if (t < tkBestEmTier[tIdx]) tkBestEmTier[tIdx] = t;
+
+            if (t === 0) {
+              const jpMeta = sampleRealisticJackpotOutcome(fullCrowd);
+              emWonGross[0] += jpMeta.grossPayout;
+              emTax[0] += jpMeta.taxAmount;
+              totalWonEMGross += jpMeta.grossPayout;
+              totalEmTax += jpMeta.taxAmount;
+              tkWonGross[tIdx] += jpMeta.grossPayout;
+              tkTax[tIdx] += jpMeta.taxAmount;
+              lastJackpotMeta = jpMeta;
+            } else {
+              const { gross, tax } = sampleEmTierBatchGrossAndTax(t, h, fullCrowd, ballCrowd);
+              emWonGross[t] += gross;
+              emTax[t] += tax;
+              totalWonEMGross += gross;
+              totalEmTax += tax;
+              tkWonGross[tIdx] += gross;
+              tkTax[tIdx] += tax;
+            }
+          }
+        }
+
+        const scBase = scOffset + tIdx * 3;
+        for (let s = 0; s < 3; s++) {
+          const h = batchScHits[scBase + s];
+          if (h > 0) {
+            scHits[s] += h;
+            tkHits[tIdx] += h;
+            if (s < tkBestScTier[tIdx]) tkBestScTier[tIdx] = s;
+
+            const won = sampleScTierBatchPayout(s, h, mainCrowd, sameMainExtra);
+            scWon[s] += won;
+            totalWonSC += won;
+            tkWonGross[tIdx] += won;
+          }
+        }
+      }
+
+      hasLatestDraw = true;
+      latestDraw.mainLo = mainLo;
+      latestDraw.mainHi = mainHi;
+      latestDraw.starMask = starMask;
+      latestDraw.scLo = scLo;
+      latestDraw.scHi = scHi;
+
+      if (hitTicket !== -1) {
+        jackpotHit = true;
+        winningTicketIndex = hitTicket;
+      }
+    }
+
+    function handleWorkerBatchResult(worker, data) {
+      if (!isRunning || speedMetric !== 'warp' || data[0] !== runEpoch) return;
+
+      const blockId = data[1];
+      if (blockId > winningBlockId) return;
+
+      const hitTicket = data[3];
+      if (hitTicket !== -1 && blockId < winningBlockId) {
+        winningBlockId = blockId;
+      }
+
+      pendingBlocks.set(blockId, data);
+
+      // Commit ready blocks in strict sequential order for exact statistical fidelity
+      while (pendingBlocks.has(nextCommitBlock) && nextCommitBlock <= winningBlockId) {
+        const blk = pendingBlocks.get(nextCommitBlock);
+        pendingBlocks.delete(nextCommitBlock);
+        nextCommitBlock++;
+
+        commitBatchResult(
+          blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8],
+          blk, blk, 9, 165
+        );
+
+        if (blk[3] !== -1) {
+          haltWorkers();
+          stopSimulation(true);
+          updateUI(true);
+          showJackpotVictory();
+          return;
+        }
+      }
+
+      // Keep pipeline saturated until a winning block is sighted
+      if (winningBlockId === Infinity) {
+        worker.postMessage({
+          type: 'batch',
+          epoch: runEpoch,
+          blockId: nextDispatchBlock++,
+          count: WORKER_BATCH_SIZE,
+        });
+      }
+    }
+
+    function runLocalDraws(count) {
+      const res = localKernel.runBatch(count, true);
+      commitBatchResult(
+        res.drawsDone, res.hitTicket,
+        res.mainLo, res.mainHi, res.starMask, res.scLo, res.scHi,
+        res.emHits, res.scHits, 0, 0
+      );
+    }
+
+    // =========================================================================
+    // 5. DOM REFERENCES & CACHED NODES
+    // =========================================================================
+    const elTicketSlider = document.getElementById('ticketCountSlider');
+    const elTicketCountLabel = document.getElementById('ticketCountLabel');
+    const elCostPerDraw = document.getElementById('costPerDrawDisplay');
+    const elStartPauseBtn = document.getElementById('startPauseBtn');
+    const elStartPauseLabel = document.getElementById('startPauseLabel');
+    const elPlayIcon = document.getElementById('playIcon');
+    const elPauseIcon = document.getElementById('pauseIcon');
+    const elStepBtn = document.getElementById('stepBtn');
+    const elLifetimeBtn = document.getElementById('lifetimeBtn');
+    const elNewTicketsBtn = document.getElementById('newTicketsBtn');
+    const elResetBtn = document.getElementById('resetBtn');
+    const elBannerResetBtn = document.getElementById('bannerResetBtn');
+    const elMetricBtns = document.querySelectorAll('.metric-btn');
+    const elSpeedSlider = document.getElementById('speedSlider');
+    const elSpeedSummaryLabel = document.getElementById('speedSummaryLabel');
+    const elSpeedEquivLabel = document.getElementById('speedEquivLabel');
+    const elSpeedSliderHint = document.getElementById('speedSliderHint');
+    const elSpeedPresets = document.getElementById('speedPresets');
+    const elSwissTaxBtn = document.getElementById('swissTaxBtn');
+    const elTaxRuleSubtext = document.getElementById('taxRuleSubtext');
+
+    const elStatusDot = document.getElementById('statusDot');
+    const elStatusText = document.getElementById('statusText');
+    const elSpeedReadout = document.getElementById('speedReadout');
+
+    const elStatDraws = document.getElementById('statDraws');
+    const elStatOddsNote = document.getElementById('statOddsNote');
+    const elStatTime = document.getElementById('statTime');
+    const elStatSpent = document.getElementById('statSpent');
+    const elStatWon = document.getElementById('statWon');
+    const elStatBalance = document.getElementById('statBalance');
+    const elReturnRateBadge = document.getElementById('returnRateBadge');
+    const elClearCustomBtn = document.getElementById('clearCustomBtn');
+    const elSortTicketsBtn = document.getElementById('sortTicketsBtn');
+
+    // Ticket Editor Modal DOM references
+    const elTicketModal = document.getElementById('ticketModal');
+    const elModalTicketNum = document.getElementById('modalTicketNum');
+    const elModalCustomBadge = document.getElementById('modalCustomBadge');
+    const elModalCloseBtn = document.getElementById('modalCloseBtn');
+    const elModalTicketTabs = document.getElementById('modalTicketTabs');
+    const elModalPreviewBalls = document.getElementById('modalPreviewBalls');
+    const elModalClearBtn = document.getElementById('modalClearBtn');
+    const elModalQuickPickBtn = document.getElementById('modalQuickPickBtn');
+    const elModalMainCount = document.getElementById('modalMainCount');
+    const elModalMainGrid = document.getElementById('modalMainGrid');
+    const elModalStarCount = document.getElementById('modalStarCount');
+    const elModalStarGrid = document.getElementById('modalStarGrid');
+    const elModalValidationMsg = document.getElementById('modalValidationMsg');
+    const elModalCrowdBadge = document.getElementById('modalCrowdBadge');
+    const elModalUnpinBtn = document.getElementById('modalUnpinBtn');
+    const elModalCancelBtn = document.getElementById('modalCancelBtn');
+    const elModalSaveBtn = document.getElementById('modalSaveBtn');
+
+    const elLatestMainBalls = document.getElementById('latestMainBalls');
+    const elLatestSCBalls = document.getElementById('latestSecondChanceBalls');
+    const elTicketsGrid = document.getElementById('ticketsGrid');
+    const elEmTableBody = document.getElementById('emTierTableBody');
+    const elScTableBody = document.getElementById('scTierTableBody');
+    const elScTotalWon = document.getElementById('scTotalWonDisplay');
+
+    // Right-Side Warp Scanner & Victory Stage DOM references
+    const elWinStagePanel = document.getElementById('winStagePanel');
+    const elStageGlow = document.getElementById('stageGlow');
+    const elConfettiCanvas = document.getElementById('confettiCanvas');
+    const elCalcStageView = document.getElementById('calcStageView');
+    const elVictoryStageView = document.getElementById('victoryStageView');
+    const elScannerPingDot = document.getElementById('scannerPingDot');
+    const elScannerStateTitle = document.getElementById('scannerStateTitle');
+    const elScannerOddsRatio = document.getElementById('scannerOddsRatio');
+    const elReactorCorePod = document.getElementById('reactorCorePod');
+    const elReactorCoreSub = document.getElementById('reactorCoreSub');
+    const elReactorCoreMain = document.getElementById('reactorCoreMain');
+    const elReactorCoreTier = document.getElementById('reactorCoreTier');
+    const elNearMissCountNote = document.getElementById('nearMissCountNote');
+    const elProbPctLabel = document.getElementById('probPctLabel');
+    const elProbFillBar = document.getElementById('probFillBar');
+    const elProbMedianNote = document.getElementById('probMedianNote');
+    const elScannerLiveStatus = document.getElementById('scannerLiveStatus');
+
+    const elVictoryLuckBadge = document.getElementById('victoryLuckBadge');
+    const elVictoryTicketTitle = document.getElementById('victoryTicketTitle');
+    const elJackpotPayoutVal = document.getElementById('jackpotPayoutVal');
+    const elVictoryDrawMeta = document.getElementById('victoryDrawMeta');
+    const elVictoryBallsRow = document.getElementById('victoryBallsRow');
+    const elVictoryDrawsTime = document.getElementById('victoryDrawsTime');
+    const elVictorySpent = document.getElementById('victorySpent');
+    const elVictoryTotalWon = document.getElementById('victoryTotalWon');
+    const elVictoryNetBalance = document.getElementById('victoryNetBalance');
+    const elTelemetryRoiPill = document.getElementById('telemetryRoiPill');
+    const elNetReturnBar = document.getElementById('netReturnBar');
+
+    const MILESTONE_TIERS = [6, 5, 4, 3, 2, 1]; // 4+0 (7th), 3+2★ (6th), 4+1★, 4+2★, 5+0, 5+1★
+    const elMilestonePips = Array.from(document.querySelectorAll('#milestoneGrid .ms-pip'));
+    const elMilestoneHitLabels = elMilestonePips.map(el => el.querySelector('.ms-hits'));
+    const prevMilestoneHits = new Float64Array(6).fill(-1);
+    let bestTierAchieved = 99;
+    let payoutAnimRaf = null;
+    let confettiRaf = null;
+
+    // Cached table cell nodes & dirty-tracking buffers
+    const elEmHitsCells = new Array(13);
+    const elEmWonCells = new Array(13);
+    const elScHitsCells = new Array(3);
+    const elScWonCells = new Array(3);
+    const prevEmHits = new Float64Array(13).fill(-1);
+    const prevScHits = new Float64Array(3).fill(-1);
+    let prevScTotalWon = -1;
+    let prevBalanceSign = 99;
+
+    // Reusable ball DOM elements & scratch arrays for zero-allocation frame updates
+    let ballDomMounted = false;
+    const elMainBallSpans = new Array(5);
+    const elStarBallSpans = new Array(2);
+    const elScBallSpans = new Array(5);
+    const tmpMain5 = new Uint8Array(5);
+    const tmpStars2 = new Uint8Array(2);
+    const tmpSc5 = new Uint8Array(5);
+
+    // =========================================================================
+    // 6. FORMATTING HELPERS
+    // =========================================================================
+    const intFmt = new Intl.NumberFormat('en-US');
+
+    function formatCHF(amount) {
+      const sign = amount < 0 ? '-' : '';
+      const abs = Math.abs(amount);
+      if (abs >= 1e9) return `${sign}CHF ${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${sign}CHF ${(abs / 1e6).toFixed(2)}M`;
+      return `${sign}CHF ${intFmt.format(Math.round(abs))}`;
+    }
+
+    function formatExactCHF(amount) {
+      const sign = amount < 0 ? '-' : '';
+      const abs = Math.abs(amount);
+      return `${sign}CHF ${abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function formatTimePlayed(draws) {
+      const totalDays = Math.floor(draws / DRAWS_PER_DAY);
+      const years = Math.floor(totalDays / DAYS_PER_YEAR);
+      const remDaysAfterYears = Math.floor(totalDays - years * DAYS_PER_YEAR);
+      const months = Math.floor(remDaysAfterYears / (DAYS_PER_YEAR / 12));
+      const days = Math.floor(remDaysAfterYears - months * (DAYS_PER_YEAR / 12));
+      return `${intFmt.format(years)}y ${months}m ${days}d`;
+    }
+
+    // =========================================================================
+    // 7. TICKET GENERATION, CUSTOM TICKET PICKER & RENDERING
+    // =========================================================================
+    function arraysToMasks(mainArr, starsArr) {
+      let lo = 0, hi = 0, starMask = 0;
+      for (let i = 0; i < mainArr.length; i++) {
+        const idx = mainArr[i] - 1;
+        if (idx < 25) lo |= (1 << idx);
+        else hi |= (1 << (idx - 25));
+      }
+      for (let i = 0; i < starsArr.length; i++) {
+        starMask |= (1 << (starsArr[i] - 1));
+      }
+      return { lo, hi, starMask };
+    }
+
+    function ticketKey(t) {
+      return `${t.lo}:${t.hi}:${t.starMask}`;
+    }
+
+    function createRandomUniqueTicket(usedKeys) {
+      while (true) {
+        const { lo, hi } = draw5From50Masks();
+        const starMask = draw2From12Mask();
+        const key = `${lo}:${hi}:${starMask}`;
+        if (usedKeys.has(key)) continue;
+        usedKeys.add(key);
+        return {
+          main: masksToMainArray(lo, hi),
+          stars: maskToStarArray(starMask),
+          lo,
+          hi,
+          starMask,
+          isCustom: false,
+        };
+      }
+    }
+
+    function syncActiveTicketsToKernels() {
+      tickets = ticketPool.slice(0, ticketCount);
+      for (let i = 0; i < ticketCount; i++) {
+        const t = tickets[i];
+        const prof = computeTicketCrowdProfile(t.main, t.stars);
+        tkFullCrowd[i] = prof.fullCrowd;
+        tkMainCrowd[i] = prof.mainCrowd;
+        tkBallCrowd[i] = prof.ballCrowd;
+
+        let sameMain = 0;
+        for (let j = 0; j < ticketCount; j++) {
+          if (j !== i && tickets[j].lo === t.lo && tickets[j].hi === t.hi) sameMain++;
+        }
+        tkSameMainExtra[i] = sameMain;
+      }
+      localKernel.setTickets(tickets);
+      if (workersAvailable) {
+        for (let i = 0; i < workerPool.length; i++) {
+          workerPool[i].postMessage({ type: 'tickets', tickets });
+        }
+      }
+      const anyCustom = tickets.some(t => t && t.isCustom);
+      elClearCustomBtn.classList.toggle('hidden', !anyCustom);
+      updateCostAndOddsDisplay();
+      renderTickets();
+    }
+
+    function generateTickets(preserveCustom = true) {
+      const usedKeys = new Set();
+      if (preserveCustom) {
+        for (let i = 0; i < 12; i++) {
+          if (ticketPool[i] && ticketPool[i].isCustom) {
+            usedKeys.add(ticketKey(ticketPool[i]));
+          }
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        if (preserveCustom && ticketPool[i] && ticketPool[i].isCustom) continue;
+        ticketPool[i] = createRandomUniqueTicket(usedKeys);
+        resetSingleTicketStats(i);
+      }
+      syncActiveTicketsToKernels();
+    }
+
+    function updateCostAndOddsDisplay() {
+      const cost = ticketCount * TICKET_COST;
+      elTicketCountLabel.textContent = `${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'}`;
+      elCostPerDraw.textContent = `CHF ${cost.toFixed(2)}`;
+      const odds = Math.round(JACKPOT_BASE_ODDS / ticketCount);
+      const oddsStr = odds >= 1e6 ? `${(odds / 1e6).toFixed(2)}M` : intFmt.format(odds);
+      elStatOddsNote.textContent = `1 in ${oddsStr} / draw`;
+
+      // Update 50% median draw benchmark on scanner panel
+      const p = ticketCount / JACKPOT_BASE_ODDS;
+      const medianDraws = Math.round(-Math.LN2 / Math.log1p(-p));
+      const medStr = medianDraws >= 1e6 ? `${(medianDraws / 1e6).toFixed(2)}M` : intFmt.format(medianDraws);
+      const firstSpan = elProbMedianNote.firstElementChild;
+      if (firstSpan) firstSpan.textContent = `50% median @ ${medStr} draws`;
+    }
+
+    function formatTicketBestHit(slotIdx) {
+      const emT = tkBestEmTier[slotIdx];
+      const scT = tkBestScTier[slotIdx];
+      if (emT >= 99 && scT >= 99) return '—';
+      if (emT < 99 && scT < 99) {
+        if (SC_MEAN[scT] > EM_MEAN[emT]) {
+          return `${SC_TIERS[scT].main} (2nd)`;
+        }
+        return `${EM_TIERS[emT].main}+${EM_TIERS[emT].stars}★`;
+      }
+      if (emT < 99) return `${EM_TIERS[emT].main}+${EM_TIERS[emT].stars}★`;
+      return `${SC_TIERS[scT].main} (2nd)`;
+    }
+
+    function renderTickets() {
+      const dMainLo = hasLatestDraw ? latestDraw.mainLo : 0;
+      const dMainHi = hasLatestDraw ? latestDraw.mainHi : 0;
+      const dStar = hasLatestDraw ? latestDraw.starMask : 0;
+      const dScLo = hasLatestDraw ? latestDraw.scLo : 0;
+      const dScHi = hasLatestDraw ? latestDraw.scHi : 0;
+      const canEdit = !isRunning;
+      const count = tickets.length;
+      const hasStats = totalDraws > 0;
+
+      // Compute ROI and relative ranking across active tickets
+      const wonArr = new Float64Array(count);
+      const rois = new Float64Array(count);
+      const order = new Array(count);
+      for (let i = 0; i < count; i++) {
+        wonArr[i] = getEffectiveTicketWon(i);
+        rois[i] = tkSpent[i] > 0 ? (wonArr[i] / tkSpent[i]) * 100 : 0;
+        order[i] = i;
+      }
+
+      const ranked = order.slice().sort((a, b) => {
+        if (rois[b] !== rois[a]) return rois[b] - rois[a];
+        if (wonArr[b] !== wonArr[a]) return wonArr[b] - wonArr[a];
+        if (tkHits[b] !== tkHits[a]) return tkHits[b] - tkHits[a];
+        return a - b;
+      });
+
+      const rankOf = new Uint8Array(count);
+      for (let r = 0; r < count; r++) {
+        rankOf[ranked[r]] = r;
+      }
+
+      const bestIdx = count > 0 ? ranked[0] : -1;
+      const worstIdx = count >= 3 && hasStats && rois[ranked[count - 1]] < rois[bestIdx]
+        ? ranked[count - 1]
+        : -1;
+
+      // Scale comparison bar relative to best non-jackpot ROI so non-jackpot lines remain comparable
+      let refBarRoi = 0;
+      for (let i = 0; i < count; i++) {
+        if (rois[i] < 100 && rois[i] > refBarRoi) refBarRoi = rois[i];
+      }
+      if (refBarRoi <= 0) refBarRoi = bestIdx >= 0 ? Math.max(1, rois[bestIdx]) : 100;
+
+      const displayOrder = ticketSortMode === 'roi' && hasStats ? ranked : order;
+
+      let html = '';
+      for (let pos = 0; pos < count; pos++) {
+        const i = displayOrder[pos];
+        const t = tickets[i];
+        const wonVal = wonArr[i];
+        const isWinner = jackpotHit && i === winningTicketIndex;
+        const rank = rankOf[i];
+        const isBest = hasStats && count >= 2 && rank === 0 && wonVal > 0;
+        const isColdest = hasStats && i === worstIdx;
+        const roi = rois[i];
+        const crowd = tkFullCrowd[i];
+
+        const baseCard = isWinner
+          ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/20'
+          : (isBest
+              ? 'bg-emerald-950/20 border-emerald-500/45 hover:border-emerald-400/80'
+              : (t.isCustom
+                  ? 'bg-indigo-950/25 border-indigo-500/40 hover:border-indigo-400/80'
+                  : 'bg-navy-950/70 border-slate-800/90 hover:border-slate-700'));
+        const interactiveClass = canEdit ? 'cursor-pointer group' : '';
+
+        let rankBadge = '';
+        if (isWinner) {
+          rankBadge = '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-[9px] font-extrabold uppercase tracking-wider text-amber-300">★ Jackpot</span>';
+        } else if (isBest) {
+          rankBadge = '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300">#1 Best</span>';
+        } else if (isColdest) {
+          rankBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[9px] font-bold uppercase tracking-wider text-slate-400">#${rank + 1} Cold</span>`;
+        } else if (hasStats && count >= 2) {
+          rankBadge = `<span class="px-1.5 py-0.5 rounded bg-navy-900 border border-slate-800 text-[9px] font-mono font-bold text-slate-400">#${rank + 1}</span>`;
+        }
+
+        let crowdPill = '';
+        if (t.isCustom && crowd >= 1.45) {
+          crowdPill = `<span title="Popular number pattern: identical hit odds, higher co-winner split risk" class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-[9px] font-mono font-bold text-rose-300">${crowd.toFixed(1)}× Split</span>`;
+        } else if (t.isCustom && crowd <= 0.85) {
+          crowdPill = `<span title="Uncommon high numbers: fewer co-winners on pari-mutuel pools" class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-[9px] font-mono font-bold text-sky-300">${crowd.toFixed(2)}× Solo</span>`;
+        }
+
+        const barWidth = !hasStats || wonVal <= 0
+          ? 0
+          : (roi >= 100 ? 100 : Math.min(100, Math.max(4, (roi / refBarRoi) * 100)));
+        const barColor = isWinner
+          ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
+          : (isBest || roi >= 100
+              ? 'bg-gradient-to-r from-emerald-500 to-teal-300'
+              : (isColdest ? 'bg-slate-600' : 'bg-gradient-to-r from-blue-600 to-sky-400'));
+
+        const roiTextCls = roi >= 100
+          ? 'text-emerald-300'
+          : (isBest ? 'text-emerald-400' : (isColdest ? 'text-rose-300/90' : 'text-slate-300'));
+        const bestHitStr = formatTicketBestHit(i);
+
+        html += `
+          <div data-ticket-idx="${i}" class="rounded-xl border p-3 transition ${baseCard} ${interactiveClass}">
+            <div class="flex items-center justify-between mb-2 gap-1">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="text-[11px] font-bold uppercase tracking-wider ${isWinner ? 'text-amber-300' : (isBest ? 'text-emerald-300' : 'text-slate-300')}">
+                  Ticket #${i + 1}
+                </span>
+                ${t.isCustom ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase tracking-wider text-indigo-300">Custom</span>' : ''}
+                ${crowdPill}
+                ${rankBadge}
+              </div>
+              ${canEdit ? '<span class="text-[10px] font-semibold text-slate-500 group-hover:text-blue-400 transition shrink-0">Edit ✎</span>' : ''}
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                ${t.main.map(num => {
+                  const idx = num - 1;
+                  const bit = idx < 25 ? (1 << idx) : (1 << (idx - 25));
+                  const matchEM = idx < 25 ? (dMainLo & bit) !== 0 : (dMainHi & bit) !== 0;
+                  const matchSC = idx < 25 ? (dScLo & bit) !== 0 : (dScHi & bit) !== 0;
+
+                  const bg = matchEM
+                    ? 'bg-blue-500 text-white border-blue-300 shadow-sm shadow-blue-500/50'
+                    : 'bg-slate-800/90 text-slate-200 border-slate-700';
+                  const ring = matchSC ? 'ring-2 ring-rose-500 ring-offset-1 ring-offset-navy-950' : '';
+
+                  return `<span class="w-7 h-7 rounded-full border text-xs font-bold font-mono flex items-center justify-center ${bg} ${ring}">${num}</span>`;
+                }).join('')}
+              </div>
+              <div class="flex items-center gap-1 pl-1 border-l border-slate-800">
+                ${t.stars.map(st => {
+                  const matchSt = (dStar & (1 << (st - 1))) !== 0;
+                  const bg = matchSt
+                    ? 'bg-amber-400 text-navy-950 border-amber-200 shadow-sm shadow-amber-400/50'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+                  return `<span class="w-7 h-7 rounded-lg border text-xs font-extrabold font-mono flex items-center justify-center ${bg}">★${st}</span>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1.5 font-mono text-[11px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-slate-400">Won <strong class="text-emerald-400">${formatCHF(wonVal)}</strong></span>
+                <span class="text-slate-500">ROI <strong class="${roiTextCls}">${roi.toFixed(1)}%</strong></span>
+              </div>
+              <div class="h-1 w-full rounded-full bg-navy-900 overflow-hidden">
+                <div class="h-full rounded-full ${barColor}" style="width:${barWidth.toFixed(1)}%"></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span>${intFmt.format(tkHits[i])} ${tkHits[i] === 1 ? 'win' : 'wins'}</span>
+                <span>Best: <strong class="text-slate-300">${bestHitStr}</strong></span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      elTicketsGrid.innerHTML = html;
+    }
+
+    // --- Custom Ticket Picker Modal Logic ---
+    let editingTicketIdx = -1;
+    let draftMain = new Set();
+    let draftStars = new Set();
+    let modalDirty = false;
+    const modalMainBtns = new Array(50);
+    const modalStarBtns = new Array(12);
+
+    function initModalGrids() {
+      const mainFrag = document.createDocumentFragment();
+      for (let n = 1; n <= 50; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = n;
+        btn.addEventListener('click', () => toggleDraftMain(n));
+        modalMainBtns[n - 1] = btn;
+        mainFrag.appendChild(btn);
+      }
+      elModalMainGrid.appendChild(mainFrag);
+
+      const starFrag = document.createDocumentFragment();
+      for (let s = 1; s <= 12; s++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `★${s}`;
+        btn.addEventListener('click', () => toggleDraftStar(s));
+        modalStarBtns[s - 1] = btn;
+        starFrag.appendChild(btn);
+      }
+      elModalStarGrid.appendChild(starFrag);
+    }
+
+    function findDuplicateTicketIndex(lo, hi, starMask, ignoreIdx) {
+      for (let i = 0; i < ticketCount; i++) {
+        if (i === ignoreIdx) continue;
+        const other = ticketPool[i];
+        if (other && other.lo === lo && other.hi === hi && other.starMask === starMask) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function loadTicketIntoModal(idx) {
+      editingTicketIdx = idx;
+      const t = ticketPool[idx];
+      draftMain = new Set(t.main);
+      draftStars = new Set(t.stars);
+      modalDirty = false;
+      renderModalState();
+    }
+
+    function openTicketModal(idx) {
+      if (isRunning || idx < 0 || idx >= ticketCount) return;
+      loadTicketIntoModal(idx);
+      elTicketModal.classList.remove('hidden');
+      elTicketModal.classList.add('flex');
+    }
+
+    function closeTicketModal() {
+      editingTicketIdx = -1;
+      elTicketModal.classList.add('hidden');
+      elTicketModal.classList.remove('flex');
+    }
+
+    function toggleDraftMain(n) {
+      if (draftMain.has(n)) {
+        draftMain.delete(n);
+        modalDirty = true;
+      } else if (draftMain.size < 5) {
+        draftMain.add(n);
+        modalDirty = true;
+      }
+      renderModalState();
+    }
+
+    function toggleDraftStar(s) {
+      if (draftStars.has(s)) {
+        draftStars.delete(s);
+        modalDirty = true;
+      } else if (draftStars.size < 2) {
+        draftStars.add(s);
+        modalDirty = true;
+      }
+      renderModalState();
+    }
+
+    function renderModalState() {
+      if (editingTicketIdx < 0) return;
+      const currentTicket = ticketPool[editingTicketIdx];
+      elModalTicketNum.textContent = editingTicketIdx + 1;
+      elModalCustomBadge.classList.toggle('hidden', !currentTicket.isCustom);
+      elModalUnpinBtn.classList.toggle('hidden', !currentTicket.isCustom);
+
+      // Render ticket switcher pills
+      let tabsHtml = '';
+      for (let i = 0; i < ticketCount; i++) {
+        const active = i === editingTicketIdx;
+        const isCust = ticketPool[i] && ticketPool[i].isCustom;
+        const cls = active
+          ? 'bg-blue-600 text-white border-blue-400 shadow-sm shadow-blue-500/30'
+          : (isCust
+              ? 'bg-indigo-500/15 text-indigo-300 border-indigo-400/35 hover:bg-indigo-500/25'
+              : 'bg-navy-800 text-slate-400 border-slate-700 hover:bg-navy-700 hover:text-slate-200');
+        tabsHtml += `<button type="button" data-modal-tab="${i}" class="px-2.5 py-1 rounded-lg border text-xs font-mono font-bold transition cursor-pointer ${cls}">#${i + 1}${isCust ? '•' : ''}</button>`;
+      }
+      elModalTicketTabs.innerHTML = tabsHtml;
+
+      const sortedMain = Array.from(draftMain).sort((a, b) => a - b);
+      const sortedStars = Array.from(draftStars).sort((a, b) => a - b);
+
+      // Update live preview balls
+      let previewHtml = '';
+      for (let i = 0; i < 5; i++) {
+        if (i < sortedMain.length) {
+          previewHtml += `<span class="w-8 h-8 rounded-full bg-blue-600 text-white border border-blue-300 text-xs font-bold font-mono flex items-center justify-center shadow-sm">${sortedMain[i]}</span>`;
+        } else {
+          previewHtml += `<span class="w-8 h-8 rounded-full bg-navy-900 text-slate-600 border border-dashed border-slate-700 text-xs font-mono flex items-center justify-center">?</span>`;
+        }
+      }
+      previewHtml += `<span class="text-slate-600 mx-1 font-bold">+</span>`;
+      for (let i = 0; i < 2; i++) {
+        if (i < sortedStars.length) {
+          previewHtml += `<span class="w-8 h-8 rounded-lg bg-amber-400 text-navy-950 border border-amber-200 text-xs font-extrabold font-mono flex items-center justify-center shadow-sm">★${sortedStars[i]}</span>`;
+        } else {
+          previewHtml += `<span class="w-8 h-8 rounded-lg bg-navy-900 text-slate-600 border border-dashed border-amber-500/30 text-xs font-mono flex items-center justify-center">★</span>`;
+        }
+      }
+      elModalPreviewBalls.innerHTML = previewHtml;
+
+      const isPartial = (draftMain.size > 0 || draftStars.size > 0) && (draftMain.size < 5 || draftStars.size < 2);
+      elModalQuickPickBtn.textContent = isPartial ? 'Complete Random' : 'Quick Pick';
+
+      elModalMainCount.textContent = `${draftMain.size} / 5`;
+      elModalStarCount.textContent = `${draftStars.size} / 2`;
+
+      const mainFull = draftMain.size === 5;
+      for (let n = 1; n <= 50; n++) {
+        const sel = draftMain.has(n);
+        modalMainBtns[n - 1].className = sel
+          ? 'h-8 rounded-lg border text-xs font-bold font-mono transition cursor-pointer bg-blue-600 text-white border-blue-300 shadow-sm shadow-blue-500/40'
+          : (mainFull
+              ? 'h-8 rounded-lg border text-xs font-mono transition bg-navy-950/60 text-slate-600 border-slate-800/70 cursor-not-allowed'
+              : 'h-8 rounded-lg border text-xs font-semibold font-mono transition cursor-pointer bg-navy-800 hover:bg-navy-700 text-slate-200 border-slate-700');
+      }
+
+      const starsFull = draftStars.size === 2;
+      for (let s = 1; s <= 12; s++) {
+        const sel = draftStars.has(s);
+        modalStarBtns[s - 1].className = sel
+          ? 'h-8 rounded-lg border text-xs font-extrabold font-mono transition cursor-pointer bg-amber-400 text-navy-950 border-amber-200 shadow-sm shadow-amber-400/40'
+          : (starsFull
+              ? 'h-8 rounded-lg border text-xs font-mono transition bg-navy-950/60 text-slate-600 border-slate-800/70 cursor-not-allowed'
+              : 'h-8 rounded-lg border text-xs font-bold font-mono transition cursor-pointer bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30');
+      }
+
+      // Validation check
+      let dupIdx = -1;
+      if (mainFull && starsFull) {
+        const { lo, hi, starMask } = arraysToMasks(sortedMain, sortedStars);
+        dupIdx = findDuplicateTicketIndex(lo, hi, starMask, editingTicketIdx);
+      }
+
+      if (!mainFull || !starsFull) {
+        const remM = 5 - draftMain.size;
+        const remS = 2 - draftStars.size;
+        const parts = [];
+        if (remM > 0) parts.push(`${remM} more main ${remM === 1 ? 'number' : 'numbers'}`);
+        if (remS > 0) parts.push(`${remS} more Lucky ${remS === 1 ? 'Star' : 'Stars'}`);
+        elModalValidationMsg.className = 'text-xs text-slate-400';
+        elModalValidationMsg.textContent = `Select ${parts.join(' and ')}.`;
+        elModalCrowdBadge.classList.add('hidden');
+        elModalSaveBtn.disabled = true;
+      } else if (dupIdx !== -1) {
+        elModalValidationMsg.className = 'text-xs font-semibold text-rose-400';
+        elModalValidationMsg.textContent = `Identical to Ticket #${dupIdx + 1} — each active ticket must be distinct.`;
+        elModalCrowdBadge.classList.add('hidden');
+        elModalSaveBtn.disabled = true;
+      } else {
+        const { fullCrowd } = computeTicketCrowdProfile(sortedMain, sortedStars);
+        elModalCrowdBadge.classList.remove('hidden');
+        if (fullCrowd >= 2.2) {
+          elModalCrowdBadge.className = 'px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold bg-rose-500/15 border-rose-500/40 text-rose-300';
+          elModalCrowdBadge.textContent = `Crowd Split: ${fullCrowd.toFixed(1)}× High`;
+          elModalValidationMsg.className = 'text-xs text-amber-300/95';
+          elModalValidationMsg.textContent = 'Same 1-in-139.8M hit odds, but popular sequence heavily splits pari-mutuel pools.';
+        } else if (fullCrowd >= 1.32) {
+          elModalCrowdBadge.className = 'px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold bg-amber-500/15 border-amber-400/40 text-amber-300';
+          elModalCrowdBadge.textContent = `Birthday Crowd: ${fullCrowd.toFixed(2)}×`;
+          elModalValidationMsg.className = 'text-xs text-slate-300';
+          elModalValidationMsg.textContent = 'Same hit odds; date-range numbers (1–31) share pools with slightly more co-winners.';
+        } else if (fullCrowd <= 0.86) {
+          elModalCrowdBadge.className = 'px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold bg-emerald-500/15 border-emerald-400/40 text-emerald-300';
+          elModalCrowdBadge.textContent = `Low Crowd: ${fullCrowd.toFixed(2)}× Solo+`;
+          elModalValidationMsg.className = 'text-xs text-emerald-400/90';
+          elModalValidationMsg.textContent = 'Uncommon high numbers (32–50) — fewer co-winners if a top pool hits.';
+        } else {
+          elModalCrowdBadge.className = 'px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold bg-navy-950 border-slate-700 text-slate-300';
+          elModalCrowdBadge.textContent = `Crowd: ${fullCrowd.toFixed(2)}× Typical`;
+          elModalValidationMsg.className = 'text-xs text-emerald-400/90';
+          elModalValidationMsg.textContent = 'Ticket ready — 5 numbers + 2 Lucky Stars selected.';
+        }
+        elModalSaveBtn.disabled = false;
+      }
+    }
+
+    function commitDraftToSlot(slotIdx, markCustom = true) {
+      if (draftMain.size !== 5 || draftStars.size !== 2) return false;
+      const sortedMain = Array.from(draftMain).sort((a, b) => a - b);
+      const sortedStars = Array.from(draftStars).sort((a, b) => a - b);
+      const { lo, hi, starMask } = arraysToMasks(sortedMain, sortedStars);
+      if (findDuplicateTicketIndex(lo, hi, starMask, slotIdx) !== -1) return false;
+
+      if (jackpotHit) {
+        resetSimulation();
+      }
+      const prevT = ticketPool[slotIdx];
+      const changed = !prevT || prevT.lo !== lo || prevT.hi !== hi || prevT.starMask !== starMask;
+      ticketPool[slotIdx] = {
+        main: sortedMain,
+        stars: sortedStars,
+        lo,
+        hi,
+        starMask,
+        isCustom: markCustom,
+      };
+      if (changed) resetSingleTicketStats(slotIdx);
+      syncActiveTicketsToKernels();
+      modalDirty = false;
+      return true;
+    }
+
+    // =========================================================================
+    // 8. BUILD PRIZE TABLES & PRE-ALLOCATED BALL DOM NODES
+    // =========================================================================
+    function initTables() {
+      elEmTableBody.innerHTML = EM_TIERS.map(t => `
+        <tr id="emRow-${t.id}" class="hover:bg-navy-800/40 transition">
+          <td class="py-2 pr-3 font-sans font-bold ${t.id === 0 ? 'text-amber-300' : 'text-slate-300'}">${t.label}</td>
+          <td class="py-2 px-3">
+            <span class="inline-flex items-center gap-1">
+              <span class="text-blue-300 font-bold">${t.main}</span>
+              <span class="text-slate-500">+</span>
+              <span class="text-amber-400 font-bold">${t.stars}★</span>
+            </span>
+          </td>
+          <td class="py-2 px-3 text-slate-500 text-xs hidden md:table-cell">${t.oddsText}</td>
+          <td class="py-2 px-3 text-slate-400 hidden sm:table-cell">${t.rangeText}</td>
+          <td id="emHits-${t.id}" class="py-2 px-3 text-right text-slate-300">0</td>
+          <td id="emWon-${t.id}" class="py-2 pl-3 text-right text-emerald-400/90">CHF 0</td>
+        </tr>
+      `).join('');
+
+      elScTableBody.innerHTML = SC_TIERS.map(t => `
+        <tr id="scRow-${t.id}" class="hover:bg-navy-800/40 transition">
+          <td class="py-2.5 pr-2 font-sans font-semibold text-slate-200">${t.label}</td>
+          <td class="py-2.5 px-2 text-slate-500 text-xs hidden xl:table-cell">${t.oddsText}</td>
+          <td class="py-2.5 px-2 text-slate-400">${t.rangeText}</td>
+          <td id="scHits-${t.id}" class="py-2.5 px-2 text-right text-slate-300">0</td>
+          <td id="scWon-${t.id}" class="py-2.5 pl-2 text-right text-rose-300">CHF 0</td>
+        </tr>
+      `).join('');
+
+      for (let i = 0; i < 13; i++) {
+        elEmHitsCells[i] = document.getElementById(`emHits-${i}`);
+        elEmWonCells[i] = document.getElementById(`emWon-${i}`);
+      }
+      for (let i = 0; i < 3; i++) {
+        elScHitsCells[i] = document.getElementById(`scHits-${i}`);
+        elScWonCells[i] = document.getElementById(`scWon-${i}`);
+      }
+    }
+
+    function ensureBallDomMounted() {
+      if (ballDomMounted) return;
+      elLatestMainBalls.textContent = '';
+      elLatestSCBalls.textContent = '';
+
+      for (let i = 0; i < 5; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'w-7 h-7 rounded-full bg-blue-600 text-white border border-blue-400/60 text-xs font-bold font-mono flex items-center justify-center shadow-sm';
+        elMainBallSpans[i] = sp;
+        elLatestMainBalls.appendChild(sp);
+      }
+
+      const plus = document.createElement('span');
+      plus.className = 'text-slate-600 mx-0.5';
+      plus.textContent = '+';
+      elLatestMainBalls.appendChild(plus);
+
+      for (let i = 0; i < 2; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'w-7 h-7 rounded-lg bg-amber-400 text-navy-950 border border-amber-200 text-xs font-extrabold font-mono flex items-center justify-center shadow-sm';
+        elStarBallSpans[i] = sp;
+        elLatestMainBalls.appendChild(sp);
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'w-7 h-7 rounded-full bg-rose-600 text-white border border-rose-400/60 text-xs font-bold font-mono flex items-center justify-center shadow-sm';
+        elScBallSpans[i] = sp;
+        elLatestSCBalls.appendChild(sp);
+      }
+
+      ballDomMounted = true;
+    }
+
+    // =========================================================================
+    // 9. UI UPDATE LOOP (DIRTY-CHECKED & ZERO-ALLOCATION)
+    // =========================================================================
+    function updateUI(fullTicketRedraw = false) {
+      const totalWon = getEffectiveTotalWonEM() + totalWonSC;
+      const balance = totalWon - totalSpent;
+
+      elStatDraws.textContent = intFmt.format(totalDraws);
+      elStatTime.textContent = formatTimePlayed(totalDraws);
+      elStatSpent.textContent = formatCHF(totalSpent);
+      elStatWon.textContent = formatCHF(totalWon);
+      elStatBalance.textContent = formatCHF(balance);
+
+      const balSign = balance > 0 ? 1 : (balance < 0 ? -1 : 0);
+      if (balSign !== prevBalanceSign) {
+        prevBalanceSign = balSign;
+        if (balSign > 0) {
+          elStatBalance.className = 'text-lg sm:text-xl font-extrabold font-mono text-emerald-400';
+          elNetReturnBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-[width] duration-150';
+          elTelemetryRoiPill.className = 'text-xs font-mono font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1 rounded-lg';
+        } else if (balSign < 0) {
+          elStatBalance.className = 'text-lg sm:text-xl font-extrabold font-mono text-rose-400';
+          elNetReturnBar.className = 'h-full rounded-full bg-gradient-to-r from-indigo-500 to-sky-400 transition-[width] duration-150';
+          elTelemetryRoiPill.className = 'text-xs font-mono font-semibold text-slate-300 bg-navy-950/90 border border-slate-800 px-2.5 py-1 rounded-lg';
+        } else {
+          elStatBalance.className = 'text-lg sm:text-xl font-extrabold font-mono text-slate-300';
+          elNetReturnBar.className = 'h-full rounded-full bg-gradient-to-r from-indigo-500 to-sky-400 transition-[width] duration-150';
+          elTelemetryRoiPill.className = 'text-xs font-mono font-semibold text-slate-300 bg-navy-950/90 border border-slate-800 px-2.5 py-1 rounded-lg';
+        }
+      }
+
+      const rawReturnPct = totalSpent > 0 ? (totalWon / totalSpent) * 100 : 0;
+      const returnRate = rawReturnPct.toFixed(1);
+      elReturnRateBadge.textContent = `Return Rate: ${returnRate}%`;
+      elTelemetryRoiPill.textContent = `ROI: ${returnRate}%`;
+      elNetReturnBar.style.width = `${Math.min(100, rawReturnPct).toFixed(1)}%`;
+
+      // Update EuroMillions tier rows only when hit count changed
+      for (let i = 0; i < 13; i++) {
+        const h = emHits[i];
+        if (h !== prevEmHits[i]) {
+          prevEmHits[i] = h;
+          elEmHitsCells[i].textContent = intFmt.format(h);
+          elEmWonCells[i].textContent = formatCHF(getEffectiveEmTierWon(i));
+        }
+      }
+
+      // Update Swiss 2nd Chance tier rows only when hit count changed
+      for (let i = 0; i < 3; i++) {
+        const h = scHits[i];
+        if (h !== prevScHits[i]) {
+          prevScHits[i] = h;
+          elScHitsCells[i].textContent = intFmt.format(h);
+          elScWonCells[i].textContent = formatCHF(scWon[i]);
+        }
+      }
+      if (totalWonSC !== prevScTotalWon) {
+        prevScTotalWon = totalWonSC;
+        elScTotalWon.textContent = formatCHF(totalWonSC);
+      }
+
+      // Update latest draw balls in place without innerHTML re-parsing
+      if (hasLatestDraw) {
+        ensureBallDomMounted();
+        decodeMainMasksInto(latestDraw.mainLo, latestDraw.mainHi, tmpMain5);
+        decodeStarMaskInto(latestDraw.starMask, tmpStars2);
+        decodeMainMasksInto(latestDraw.scLo, latestDraw.scHi, tmpSc5);
+
+        for (let i = 0; i < 5; i++) {
+          elMainBallSpans[i].textContent = tmpMain5[i];
+          elScBallSpans[i].textContent = tmpSc5[i];
+        }
+        elStarBallSpans[0].textContent = `★${tmpStars2[0]}`;
+        elStarBallSpans[1].textContent = `★${tmpStars2[1]}`;
+      } else if (ballDomMounted || totalDraws === 0) {
+        ballDomMounted = false;
+        elLatestMainBalls.innerHTML = `<span class="text-xs text-slate-500 italic">No draws yet</span>`;
+        elLatestSCBalls.innerHTML = `<span class="text-xs text-slate-500 italic">No draws yet</span>`;
+      }
+
+      const nowRender = performance.now();
+      if (fullTicketRedraw || jackpotHit || (isRunning && nowRender - lastTicketLiveRenderTime >= 140)) {
+        lastTicketLiveRenderTime = nowRender;
+        renderTickets();
+      }
+
+      updateScannerStage();
+    }
+
+    function updateScannerStage() {
+      const pPerDraw = ticketCount / JACKPOT_BASE_ODDS;
+      const expectedDraws = JACKPOT_BASE_ODDS / ticketCount;
+      const oddsRatio = totalDraws / expectedDraws;
+      elScannerOddsRatio.textContent = `${oddsRatio.toFixed(2)}× odds`;
+
+      // Exact cumulative probability 1 - (1 - p)^D
+      const cumProb = totalDraws > 0 ? -Math.expm1(totalDraws * Math.log1p(-pPerDraw)) : 0;
+      const pct = Math.min(99.9, cumProb * 100);
+      elProbPctLabel.textContent = `${pct.toFixed(1)}%`;
+      elProbFillBar.style.width = `${pct}%`;
+
+      // Update 6 progressive near-miss pips (3+2★ up to 5+1★)
+      let unlockedCount = 0;
+      for (let m = 0; m < 6; m++) {
+        const tierId = MILESTONE_TIERS[m];
+        const hits = emHits[tierId];
+        if (hits > 0) unlockedCount++;
+        if (hits !== prevMilestoneHits[m]) {
+          const wasZero = prevMilestoneHits[m] <= 0 && hits > 0;
+          prevMilestoneHits[m] = hits;
+          const pip = elMilestonePips[m];
+          const hitEl = elMilestoneHitLabels[m];
+          hitEl.textContent = hits >= 1000 ? `${(hits / 1000).toFixed(1)}k` : intFmt.format(hits);
+
+          if (hits > 0) {
+            const isFiveMain = tierId <= 2; // 5+0 or 5+1★
+            pip.className = isFiveMain
+              ? 'ms-pip rounded-lg bg-amber-500/15 border border-amber-400/60 py-1.5 px-1 text-center shadow-sm shadow-amber-500/20 transition-all'
+              : 'ms-pip rounded-lg bg-sky-500/15 border border-sky-400/50 py-1.5 px-1 text-center shadow-sm shadow-sky-500/15 transition-all';
+            pip.firstElementChild.className = isFiveMain
+              ? 'text-[10px] font-extrabold font-mono text-amber-300'
+              : 'text-[10px] font-bold font-mono text-sky-300';
+            hitEl.className = isFiveMain
+              ? 'ms-hits text-[9px] font-mono text-amber-200/90'
+              : 'ms-hits text-[9px] font-mono text-sky-200/80';
+            if (wasZero) {
+              pip.classList.add('milestone-pop');
+              setTimeout(() => pip.classList.remove('milestone-pop'), 350);
+            }
+          } else {
+            pip.className = 'ms-pip rounded-lg bg-navy-950/80 border border-slate-800/90 py-1.5 px-1 text-center transition-all';
+            pip.firstElementChild.className = 'text-[10px] font-bold font-mono text-slate-500';
+            hitEl.className = 'ms-hits text-[9px] font-mono text-slate-600';
+          }
+        }
+      }
+      elNearMissCountNote.textContent = `${unlockedCount} / 6 unlocked`;
+
+      // Update center reactor pod with best match achieved so far
+      let currentBest = 99;
+      for (let i = 0; i < 13; i++) {
+        if (emHits[i] > 0) {
+          currentBest = i;
+          break;
+        }
+      }
+      if (totalDraws === 0) {
+        bestTierAchieved = 99;
+        elReactorCoreSub.textContent = 'Target';
+        elReactorCoreMain.textContent = '5+2★';
+        elReactorCoreMain.className = 'text-base font-black font-mono text-white tracking-tight mt-0.5';
+        elReactorCoreTier.textContent = 'Standby';
+        elReactorCorePod.className = 'relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-slate-700/90 flex flex-col items-center justify-center shadow-inner transition-colors duration-300';
+      } else if (currentBest < 99 && currentBest !== bestTierAchieved) {
+        bestTierAchieved = currentBest;
+        const bt = EM_TIERS[currentBest];
+        elReactorCoreSub.textContent = 'Best Hit';
+        elReactorCoreMain.textContent = `${bt.main}+${bt.stars}★`;
+        elReactorCoreTier.textContent = `${bt.label} Tier`;
+        const isHigh = currentBest <= 2;
+        elReactorCoreMain.className = isHigh
+          ? 'text-base font-black font-mono text-amber-300 tracking-tight mt-0.5'
+          : 'text-base font-black font-mono text-sky-300 tracking-tight mt-0.5';
+        elReactorCorePod.className = isHigh
+          ? 'relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-amber-400/70 flex flex-col items-center justify-center shadow-md shadow-amber-500/20 milestone-pop transition-colors duration-300'
+          : 'relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-sky-400/60 flex flex-col items-center justify-center shadow-md shadow-sky-500/15 milestone-pop transition-colors duration-300';
+      }
+    }
+
+    function launchVictoryConfetti() {
+      if (confettiRaf) cancelAnimationFrame(confettiRaf);
+      const rect = elWinStagePanel.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      elConfettiCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      elConfettiCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = elConfettiCanvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(dpr, dpr);
+
+      const palette = ['#fbbf24', '#fde047', '#38bdf8', '#34d399', '#fb7185', '#ffffff'];
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.34;
+      const particles = [];
+      for (let i = 0; i < 68; i++) {
+        const angle = (Math.PI * 2 * i) / 68 + (Math.random() - 0.5) * 0.35;
+        const speed = 2.2 + Math.random() * 5.2;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.8,
+          w: 4 + Math.random() * 4,
+          h: 2.5 + Math.random() * 3,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.28,
+          color: palette[i % palette.length],
+          alpha: 1,
+        });
+      }
+
+      const start = performance.now();
+      function stepConfetti(now) {
+        const elapsed = now - start;
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        let alive = false;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14; // gravity
+          p.vx *= 0.985;
+          p.rot += p.vRot;
+          p.alpha = Math.max(0, 1 - elapsed / 1550);
+          if (p.alpha > 0.01 && p.y < rect.height + 12) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+            ctx.restore();
+          }
+        }
+        if (alive) {
+          confettiRaf = requestAnimationFrame(stepConfetti);
+        } else {
+          ctx.clearRect(0, 0, rect.width, rect.height);
+          confettiRaf = null;
+        }
+      }
+      confettiRaf = requestAnimationFrame(stepConfetti);
+    }
+
+    function animateJackpotPayoutCounter(targetPayout) {
+      if (payoutAnimRaf) cancelAnimationFrame(payoutAnimRaf);
+      const start = performance.now();
+      const duration = 560;
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 4);
+        elJackpotPayoutVal.textContent = formatCHF(targetPayout * eased);
+        if (t < 1) {
+          payoutAnimRaf = requestAnimationFrame(frame);
+        } else {
+          elJackpotPayoutVal.textContent = formatCHF(targetPayout);
+          payoutAnimRaf = null;
+        }
+      }
+      payoutAnimRaf = requestAnimationFrame(frame);
+    }
+
+    function renderVictorySummary(animateCounter = true) {
+      const totalWon = getEffectiveTotalWonEM() + totalWonSC;
+      const balance = totalWon - totalSpent;
+      const years = Math.floor(Math.floor(totalDraws / DRAWS_PER_DAY) / DAYS_PER_YEAR);
+      const effJackpot = getEffectiveJackpotPayout();
+
+      const winTicket = tickets[winningTicketIndex];
+      const taxSuffix = applySwissTax ? 'Net Jackpot' : 'Gross Jackpot';
+      elVictoryTicketTitle.textContent = `Ticket #${winningTicketIndex + 1}${winTicket && winTicket.isCustom ? ' (Custom)' : ''} ${taxSuffix}`;
+
+      if (lastJackpotMeta && elVictoryDrawMeta) {
+        const cycleLabel = lastJackpotMeta.isCap
+          ? '€250M Cap Draw'
+          : (lastJackpotMeta.isSuper
+              ? `€130M Superdraw (#${lastJackpotMeta.cycleDraw})`
+              : `Rollover #${lastJackpotMeta.cycleDraw}`);
+        const splitLabel = lastJackpotMeta.coWinners === 0
+          ? 'Solo Winner'
+          : `Split 1/${1 + lastJackpotMeta.coWinners} (${formatCHF(lastJackpotMeta.potChf)} pot)`;
+        const taxLabel = applySwissTax && lastJackpotMeta.taxAmount > 0
+          ? `-${formatCHF(lastJackpotMeta.taxAmount)} Swiss tax`
+          : 'Gross (no tax deducted)';
+        elVictoryDrawMeta.textContent = `${cycleLabel} • ${splitLabel} • ${taxLabel}`;
+      }
+
+      elVictoryDrawsTime.textContent = `${intFmt.format(totalDraws)} (${intFmt.format(years)}y)`;
+      elVictorySpent.textContent = formatExactCHF(totalSpent);
+      elVictoryTotalWon.textContent = formatExactCHF(totalWon);
+      elVictoryNetBalance.textContent = `${balance >= 0 ? '+' : ''}${formatExactCHF(balance)}`;
+      elVictoryNetBalance.className = balance >= 0
+        ? 'font-extrabold text-emerald-300 truncate'
+        : 'font-extrabold text-rose-400 truncate';
+
+      if (animateCounter) {
+        animateJackpotPayoutCounter(effJackpot);
+      } else {
+        if (payoutAnimRaf) {
+          cancelAnimationFrame(payoutAnimRaf);
+          payoutAnimRaf = null;
+        }
+        elJackpotPayoutVal.textContent = formatCHF(effJackpot);
+      }
+    }
+
+    function showJackpotVictory() {
+      // Luck quantile q = P(hit by totalDraws)
+      const pPerDraw = ticketCount / JACKPOT_BASE_ODDS;
+      const q = totalDraws > 0 ? -Math.expm1(totalDraws * Math.log1p(-pPerDraw)) : 0;
+      const pct = Math.max(1, Math.min(99, Math.round(q * 100)));
+
+      if (q <= 0.10) {
+        elVictoryLuckBadge.textContent = `Top ${pct}% Luck!`;
+        elVictoryLuckBadge.className = 'px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-mono font-bold text-emerald-300';
+      } else if (q <= 0.35) {
+        elVictoryLuckBadge.textContent = `Lucky (${pct}th %ile)`;
+        elVictoryLuckBadge.className = 'px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[11px] font-mono font-bold text-sky-300';
+      } else if (q <= 0.70) {
+        elVictoryLuckBadge.textContent = `Typical (${pct}th %ile)`;
+        elVictoryLuckBadge.className = 'px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[11px] font-mono font-bold text-amber-300';
+      } else {
+        elVictoryLuckBadge.textContent = `Brutal (${pct}th %ile)`;
+        elVictoryLuckBadge.className = 'px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-[11px] font-mono font-bold text-rose-300';
+      }
+
+      const winTicket = tickets[winningTicketIndex];
+      if (winTicket) {
+        elVictoryBallsRow.innerHTML =
+          winTicket.main.map(n => `<span class="w-6 h-6 rounded-full bg-blue-600 text-white border border-blue-300 text-[11px] font-bold font-mono flex items-center justify-center shadow-sm">${n}</span>`).join('') +
+          `<span class="text-slate-500 mx-0.5 text-xs font-bold">+</span>` +
+          winTicket.stars.map(s => `<span class="w-6 h-6 rounded-md bg-amber-400 text-navy-950 border border-amber-200 text-[11px] font-extrabold font-mono flex items-center justify-center shadow-sm">★${s}</span>`).join('');
+      }
+
+      // Morph right-side panel in place (zero layout shift!)
+      elWinStagePanel.classList.remove('scanner-active', 'border-slate-800/90', 'border-sky-500/40');
+      elWinStagePanel.classList.add('border-amber-400/75', 'jackpot-glow');
+      elStageGlow.className = 'pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(251,191,36,0.22),transparent_72%)] transition-all duration-500';
+
+      elCalcStageView.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+      elVictoryStageView.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+
+      renderVictorySummary(true);
+      launchVictoryConfetti();
+    }
+
+    // =========================================================================
+    // 10. SPEED CONTROLS, ANIMATION FRAME LOOP & LIFETIME RUN
+    // =========================================================================
+    function getActiveSliderMetric() {
+      return speedMetric === 'warp' ? lastSliderMetric : speedMetric;
+    }
+
+    function getTargetDrawsPerSec(metric = speedMetric) {
+      if (metric === 'warp') return Infinity;
+      const val = SPEED_METRICS[metric].steps[speedIndices[metric]];
+      if (metric === 'draws') return val;
+      if (metric === 'days') return val * DRAWS_PER_DAY;
+      return val * DRAWS_PER_YEAR;
+    }
+
+    function formatCompactNumber(val) {
+      if (val >= 1e6) return `${(val / 1e6).toFixed(val % 1e6 === 0 ? 0 : 1)}M`;
+      if (val >= 1e3) return `${(val / 1e3).toFixed(val % 1e3 === 0 ? 0 : 1)}k`;
+      if (val >= 10) return intFmt.format(Math.round(val));
+      if (val >= 1) return Number.isInteger(val) ? String(val) : val.toFixed(1);
+      return val.toFixed(2);
+    }
+
+    function renderSpeedControls() {
+      const sliderMetric = getActiveSliderMetric();
+      const cfg = SPEED_METRICS[sliderMetric];
+      const idx = speedIndices[sliderMetric];
+      const val = cfg.steps[idx];
+
+      elMetricBtns.forEach(btn => {
+        const active = btn.dataset.metric === speedMetric;
+        const isWarpBtn = btn.dataset.metric === 'warp';
+        if (active) {
+          btn.className = isWarpBtn
+            ? 'metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400 text-amber-300 shadow-sm shadow-amber-500/20'
+            : 'metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-blue-600/20 border-blue-500 text-blue-300 shadow-sm shadow-blue-500/20';
+        } else {
+          btn.className = 'metric-btn px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-navy-800 border-slate-700 text-slate-300 hover:bg-navy-700';
+        }
+      });
+
+      elSpeedSlider.min = '0';
+      elSpeedSlider.max = String(cfg.steps.length - 1);
+      elSpeedSlider.value = String(idx);
+      elSpeedSlider.classList.toggle('opacity-50', speedMetric === 'warp');
+
+      if (speedMetric === 'warp') {
+        elSpeedSummaryLabel.textContent = '⚡ Warp (Max)';
+        elSpeedSummaryLabel.className = 'text-xs font-mono font-bold text-amber-300 truncate';
+        elSpeedEquivLabel.textContent = workersAvailable ? 'Multi-core WASM uncapped' : 'Max main-thread engine';
+        elSpeedSliderHint.textContent = 'Drag slider to cap speed';
+      } else {
+        const dps = getTargetDrawsPerSec(sliderMetric);
+        const yrsPerSec = dps / DRAWS_PER_YEAR;
+        elSpeedSummaryLabel.textContent = `${intFmt.format(val)} ${cfg.unitShort}`;
+        elSpeedSummaryLabel.className = 'text-xs font-mono font-bold text-blue-300 truncate';
+        if (sliderMetric === 'draws') {
+          elSpeedEquivLabel.textContent = yrsPerSec >= 0.1
+            ? `≈ ${formatCompactNumber(yrsPerSec)} yrs/s`
+            : `≈ ${formatCompactNumber(dps / DRAWS_PER_DAY)} days/s`;
+        } else {
+          elSpeedEquivLabel.textContent = `≈ ${formatCompactNumber(dps)} draws/s`;
+        }
+        elSpeedSliderHint.textContent = dps <= 12 ? 'Live ticket highlights' : 'High-speed batching';
+      }
+
+      elSpeedPresets.innerHTML = cfg.presets.map(p => {
+        const isCurrent = speedMetric !== 'warp' && p.value === val;
+        const cls = isCurrent
+          ? 'bg-blue-600/25 border-blue-400/70 text-blue-200'
+          : 'bg-navy-900/90 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:border-slate-600';
+        return `<button type="button" data-preset-val="${p.value}" class="px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold transition cursor-pointer ${cls}">${p.label}</button>`;
+      }).join('');
+    }
+
+    function setSpeedMetric(nextMetric, nextSliderVal = null) {
+      const prevMetric = speedMetric;
+      speedMetric = nextMetric;
+      if (nextMetric !== 'warp') {
+        lastSliderMetric = nextMetric;
+        if (nextSliderVal !== null) {
+          const steps = SPEED_METRICS[nextMetric].steps;
+          const idx = steps.indexOf(nextSliderVal);
+          if (idx !== -1) speedIndices[nextMetric] = idx;
+        }
+      }
+
+      renderSpeedControls();
+
+      if (isRunning) {
+        if (prevMetric === 'warp' && nextMetric !== 'warp') {
+          haltWorkers();
+        } else if (prevMetric !== 'warp' && nextMetric === 'warp' && workersAvailable) {
+          startWorkersForWarp();
+        }
+        lastSpeedCheckTime = performance.now();
+        drawsSinceLastCheck = 0;
+        speedCarryDraws = 0;
+        elScannerStateTitle.textContent = nextMetric === 'warp'
+          ? 'Warp Hunting 5+2...'
+          : `Scanning @ ${elSpeedSummaryLabel.textContent}`;
+      }
+    }
+
+    function tick(now) {
+      if (!isRunning) return;
+
+      const dt = lastFrameTime > 0 ? Math.min(100, Math.max(1, now - lastFrameTime)) : 16.67;
+      lastFrameTime = now;
+
+      if (speedMetric === 'warp') {
+        // Warp Speed: Workers compute asynchronously; fallback runs adaptive frame budget on main thread
+        if (!workersAvailable) {
+          const budgetMs = Math.max(3, Math.min(12, dt * 0.72));
+          const deadline = performance.now() + budgetMs;
+          while (!jackpotHit && performance.now() < deadline) {
+            runLocalDraws(50000);
+          }
+        }
+        updateUI(false);
+      } else {
+        const targetDps = getTargetDrawsPerSec();
+        speedCarryDraws += (dt / 1000) * targetDps;
+        let toRun = Math.floor(speedCarryDraws);
+        if (toRun > 0) {
+          speedCarryDraws -= toRun;
+          if (toRun <= 20000) {
+            runLocalDraws(toRun);
+          } else {
+            const deadline = performance.now() + 12;
+            while (toRun > 0 && !jackpotHit) {
+              const chunk = Math.min(toRun, 20000);
+              runLocalDraws(chunk);
+              toRun -= chunk;
+              if (toRun > 0 && performance.now() >= deadline) {
+                speedCarryDraws = 0;
+                break;
+              }
+            }
+          }
+          updateUI(targetDps <= 12);
+        }
+      }
+
+      // Refresh speed readout every 120ms
+      const elapsed = now - lastSpeedCheckTime;
+      if (elapsed >= 120) {
+        const targetDps = getTargetDrawsPerSec();
+        if (speedMetric !== 'warp' && targetDps < 20) {
+          elSpeedReadout.textContent = targetDps < 10 ? targetDps.toFixed(1) : String(Math.round(targetDps));
+        } else {
+          currentDrawsPerSec = Math.round((drawsSinceLastCheck / elapsed) * 1000);
+          elSpeedReadout.textContent = intFmt.format(currentDrawsPerSec);
+        }
+        drawsSinceLastCheck = 0;
+        lastSpeedCheckTime = now;
+      }
+
+      if (jackpotHit) {
+        stopSimulation(true);
+        updateUI(true);
+        showJackpotVictory();
+        return;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startSimulation() {
+      closeTicketModal();
+      if (jackpotHit) {
+        resetSimulation();
+      }
+      isRunning = true;
+      const now = performance.now();
+      runStartTime = now;
+      drawsAtRunStart = totalDraws;
+      lastSpeedCheckTime = now;
+      lastFrameTime = now;
+      drawsSinceLastCheck = 0;
+      speedCarryDraws = 0;
+
+      elTicketSlider.disabled = true;
+      elNewTicketsBtn.disabled = true;
+      elStepBtn.disabled = true;
+      elLifetimeBtn.disabled = true;
+      renderTickets();
+
+      elStartPauseLabel.textContent = 'Pause Simulation';
+      elPlayIcon.classList.add('hidden');
+      elPauseIcon.classList.remove('hidden');
+
+      elStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      elStatusText.textContent = 'Running';
+
+      // Activate right-side Warp Scanner animations
+      elWinStagePanel.classList.remove('border-slate-800/90', 'border-amber-400/75', 'jackpot-glow');
+      elWinStagePanel.classList.add('scanner-active', 'border-sky-500/40');
+      elStageGlow.className = 'pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(56,189,248,0.18),transparent_72%)] transition-all duration-500';
+      elScannerPingDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+      elScannerStateTitle.textContent = speedMetric === 'warp'
+        ? 'Warp Hunting 5+2...'
+        : `Scanning @ ${elSpeedSummaryLabel.textContent}`;
+      elScannerLiveStatus.textContent = 'Scanning live...';
+      elCalcStageView.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+      elVictoryStageView.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+
+      if (speedMetric === 'warp' && workersAvailable) {
+        startWorkersForWarp();
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopSimulation(completed = false) {
+      const finishTime = performance.now();
+      isRunning = false;
+      haltWorkers();
+
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      elTicketSlider.disabled = false;
+      elNewTicketsBtn.disabled = false;
+      elStepBtn.disabled = completed;
+      elLifetimeBtn.disabled = false;
+
+      elStartPauseLabel.textContent = completed
+        ? 'Start New Run (Draw Until 5+2)'
+        : (totalDraws > 0 ? 'Continue Until 5+2' : 'Start (Draw Until 5+2)');
+      elPlayIcon.classList.remove('hidden');
+      elPauseIcon.classList.add('hidden');
+
+      if (completed) {
+        const runDraws = totalDraws - drawsAtRunStart;
+        const runElapsedSec = Math.max(0.001, (finishTime - runStartTime) / 1000);
+        const avgRate = runDraws > 0 ? Math.round(runDraws / runElapsedSec) : currentDrawsPerSec;
+        elSpeedReadout.textContent = intFmt.format(avgRate);
+        elStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        elStatusText.textContent = 'Jackpot Hit!';
+      } else {
+        elSpeedReadout.textContent = '0';
+        elStatusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        elStatusText.textContent = totalDraws > 0 ? 'Paused' : 'Ready';
+        elWinStagePanel.classList.remove('scanner-active', 'border-sky-500/40');
+        if (!jackpotHit) {
+          elWinStagePanel.classList.add('border-slate-800/90');
+          elStageGlow.className = 'pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(59,130,246,0.10),transparent_70%)] transition-all duration-500';
+          elScannerPingDot.className = totalDraws > 0 ? 'w-2 h-2 rounded-full bg-amber-400' : 'w-2 h-2 rounded-full bg-slate-500';
+          elScannerStateTitle.textContent = totalDraws > 0 ? 'Scanner Paused' : '5+2 Jackpot Scanner';
+          elScannerLiveStatus.textContent = totalDraws > 0 ? 'Paused' : 'Ready to launch';
+        }
+        renderTickets();
+      }
+    }
+
+    function runLifetimeSimulation() {
+      if (isRunning) return;
+      closeTicketModal();
+      if (totalDraws > 0 || jackpotHit) {
+        resetSimulation();
+      }
+      runStartTime = performance.now() - 1;
+      drawsAtRunStart = 0;
+      runLocalDraws(LIFETIME_DRAWS);
+      updateUI(true);
+
+      if (jackpotHit) {
+        stopSimulation(true);
+        showJackpotVictory();
+        return;
+      }
+
+      elTicketSlider.disabled = false;
+      elStepBtn.disabled = false;
+      elLifetimeBtn.disabled = false;
+      elStartPauseLabel.textContent = 'Continue Until 5+2';
+      elSpeedReadout.textContent = '0';
+      elStatusDot.className = 'w-2 h-2 rounded-full bg-indigo-400';
+      elStatusText.textContent = '1 Lifetime Done';
+      elScannerPingDot.className = 'w-2 h-2 rounded-full bg-indigo-400';
+      elScannerStateTitle.textContent = `1 Lifetime Done (${LIFETIME_YEARS}y)`;
+      elScannerLiveStatus.textContent = `${intFmt.format(LIFETIME_DRAWS)} draws simulated`;
+    }
+
+    function resetSimulation() {
+      totalDraws = 0;
+      totalSpent = 0;
+      totalWonEMGross = 0;
+      totalEmTax = 0;
+      totalWonSC = 0;
+      emHits.fill(0);
+      emWonGross.fill(0);
+      emTax.fill(0);
+      scHits.fill(0);
+      scWon.fill(0);
+      resetAllTicketStats();
+      prevEmHits.fill(-1);
+      prevScHits.fill(-1);
+      prevScTotalWon = -1;
+      hasLatestDraw = false;
+      jackpotHit = false;
+      winningTicketIndex = -1;
+      lastJackpotMeta = null;
+      stopSimulation(false);
+
+      elTicketSlider.disabled = false;
+      elStepBtn.disabled = false;
+      elLifetimeBtn.disabled = false;
+      prevMilestoneHits.fill(-1);
+      bestTierAchieved = 99;
+      if (payoutAnimRaf) {
+        cancelAnimationFrame(payoutAnimRaf);
+        payoutAnimRaf = null;
+      }
+      if (confettiRaf) {
+        cancelAnimationFrame(confettiRaf);
+        confettiRaf = null;
+        const ctx = elConfettiCanvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, elConfettiCanvas.width, elConfettiCanvas.height);
+      }
+      elWinStagePanel.classList.remove('scanner-active', 'border-sky-500/40', 'border-amber-400/75', 'jackpot-glow');
+      elWinStagePanel.classList.add('border-slate-800/90');
+      elStageGlow.className = 'pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(59,130,246,0.10),transparent_70%)] transition-all duration-500';
+      elCalcStageView.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+      elVictoryStageView.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+      elScannerPingDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      elScannerStateTitle.textContent = '5+2 Jackpot Scanner';
+      elScannerLiveStatus.textContent = 'Ready to launch';
+
+      elStartPauseLabel.textContent = 'Start (Draw Until 5+2)';
+      elStatusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      elStatusText.textContent = 'Ready';
+
+      updateUI(true);
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS
+    // =========================================================================
+    elTicketSlider.addEventListener('input', (e) => {
+      if (isRunning) return;
+      const nextCount = parseInt(e.target.value, 10);
+      if (jackpotHit) {
+        resetSimulation();
+        elTicketSlider.value = String(nextCount);
+      }
+      ticketCount = nextCount;
+      // Ensure no duplicate exists in newly exposed slots relative to custom slots
+      const seen = new Set();
+      for (let i = 0; i < ticketCount; i++) {
+        const key = ticketKey(ticketPool[i]);
+        if (seen.has(key)) {
+          ticketPool[i] = createRandomUniqueTicket(seen);
+          resetSingleTicketStats(i);
+        } else {
+          seen.add(key);
+        }
+      }
+      syncActiveTicketsToKernels();
+      updateScannerStage();
+    });
+
+    // Open ticket modal when clicking any ticket card (while not running)
+    elTicketsGrid.addEventListener('click', (e) => {
+      if (isRunning) return;
+      const card = e.target.closest('[data-ticket-idx]');
+      if (!card) return;
+      openTicketModal(parseInt(card.dataset.ticketIdx, 10));
+    });
+
+    elClearCustomBtn.addEventListener('click', () => {
+      if (isRunning) return;
+      if (jackpotHit) resetSimulation();
+      generateTickets(false);
+    });
+
+    elSortTicketsBtn.addEventListener('click', () => {
+      ticketSortMode = ticketSortMode === 'index' ? 'roi' : 'index';
+      const byRoi = ticketSortMode === 'roi';
+      elSortTicketsBtn.textContent = byRoi ? 'Sort: Best ROI ↓' : 'Sort: Ticket #';
+      elSortTicketsBtn.className = byRoi
+        ? 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 transition cursor-pointer'
+        : 'text-xs font-semibold px-2.5 py-1 rounded-lg bg-navy-950 hover:bg-navy-800 border border-slate-800 text-slate-300 transition cursor-pointer';
+      renderTickets();
+    });
+
+    elSwissTaxBtn.addEventListener('click', () => {
+      applySwissTax = !applySwissTax;
+      elSwissTaxBtn.textContent = applySwissTax ? 'ON (-30%)' : 'OFF (Gross)';
+      elSwissTaxBtn.className = applySwissTax
+        ? 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition cursor-pointer bg-emerald-500/15 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25'
+        : 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer bg-navy-900 border-slate-700 text-slate-400 hover:text-slate-200';
+      elTaxRuleSubtext.textContent = applySwissTax
+        ? 'BGS: 1M tax-free, ~30% tax on excess'
+        : 'Showing gross payouts before Swiss tax';
+      prevEmHits.fill(-1);
+      prevBalanceSign = 99;
+      updateUI(true);
+      if (jackpotHit) {
+        renderVictorySummary(false);
+      }
+    });
+
+    // Modal controls
+    elModalTicketTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-modal-tab]');
+      if (!tab) return;
+      const nextIdx = parseInt(tab.dataset.modalTab, 10);
+      if (nextIdx === editingTicketIdx) return;
+      // Auto-save valid edits when hopping between ticket tabs
+      if (modalDirty && draftMain.size === 5 && draftStars.size === 2) {
+        commitDraftToSlot(editingTicketIdx, true);
+      }
+      loadTicketIntoModal(nextIdx);
+    });
+
+    elModalClearBtn.addEventListener('click', () => {
+      draftMain.clear();
+      draftStars.clear();
+      modalDirty = true;
+      renderModalState();
+    });
+
+    elModalQuickPickBtn.addEventListener('click', () => {
+      const isPartial = (draftMain.size > 0 || draftStars.size > 0) && (draftMain.size < 5 || draftStars.size < 2);
+      if (!isPartial) {
+        draftMain.clear();
+        draftStars.clear();
+      }
+      // Fill remaining numbers while avoiding collision with other active tickets
+      while (true) {
+        const candMain = new Set(draftMain);
+        const candStars = new Set(draftStars);
+        while (candMain.size < 5) candMain.add((nextUiUint32() % 50) + 1);
+        while (candStars.size < 2) candStars.add((nextUiUint32() % 12) + 1);
+        const sm = Array.from(candMain).sort((a, b) => a - b);
+        const ss = Array.from(candStars).sort((a, b) => a - b);
+        const { lo, hi, starMask } = arraysToMasks(sm, ss);
+        if (findDuplicateTicketIndex(lo, hi, starMask, editingTicketIdx) === -1) {
+          draftMain = candMain;
+          draftStars = candStars;
+          break;
+        }
+        if (isPartial) break; // Only possible if user picked 5+1 leaving 1 duplicate star; validation handles it
+      }
+      modalDirty = true;
+      renderModalState();
+    });
+
+    elModalUnpinBtn.addEventListener('click', () => {
+      if (editingTicketIdx < 0) return;
+      if (jackpotHit) resetSimulation();
+      const usedKeys = new Set();
+      for (let i = 0; i < 12; i++) {
+        if (i !== editingTicketIdx && ticketPool[i]) usedKeys.add(ticketKey(ticketPool[i]));
+      }
+      ticketPool[editingTicketIdx] = createRandomUniqueTicket(usedKeys);
+      resetSingleTicketStats(editingTicketIdx);
+      syncActiveTicketsToKernels();
+      loadTicketIntoModal(editingTicketIdx);
+    });
+
+    elModalSaveBtn.addEventListener('click', () => {
+      if (editingTicketIdx < 0) return;
+      if (commitDraftToSlot(editingTicketIdx, true)) {
+        closeTicketModal();
+      }
+    });
+
+    elModalCloseBtn.addEventListener('click', closeTicketModal);
+    elModalCancelBtn.addEventListener('click', closeTicketModal);
+    elTicketModal.addEventListener('click', (e) => {
+      if (e.target === elTicketModal) closeTicketModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (editingTicketIdx < 0) return;
+      if (e.key === 'Escape') {
+        closeTicketModal();
+      } else if (e.key === 'Enter' && !elModalSaveBtn.disabled) {
+        e.preventDefault();
+        if (commitDraftToSlot(editingTicketIdx, true)) {
+          closeTicketModal();
+        }
+      }
+    });
+
+    elMetricBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMetric = btn.dataset.metric;
+        if (nextMetric !== speedMetric) {
+          setSpeedMetric(nextMetric);
+        }
+      });
+    });
+
+    elSpeedSlider.addEventListener('input', (e) => {
+      const sliderMetric = getActiveSliderMetric();
+      speedIndices[sliderMetric] = parseInt(e.target.value, 10);
+      setSpeedMetric(sliderMetric);
+    });
+
+    elSpeedPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset-val]');
+      if (!btn) return;
+      const sliderMetric = getActiveSliderMetric();
+      const val = Number(btn.dataset.presetVal);
+      setSpeedMetric(sliderMetric, val);
+    });
+
+    elStartPauseBtn.addEventListener('click', () => {
+      if (isRunning) {
+        stopSimulation(false);
+      } else {
+        startSimulation();
+      }
+    });
+
+    elStepBtn.addEventListener('click', () => {
+      if (isRunning || jackpotHit) return;
+      runStartTime = performance.now() - 1;
+      drawsAtRunStart = totalDraws;
+      runLocalDraws(1);
+      updateUI(true);
+      if (jackpotHit) {
+        stopSimulation(true);
+        showJackpotVictory();
+      }
+    });
+
+    elLifetimeBtn.addEventListener('click', runLifetimeSimulation);
+
+    elNewTicketsBtn.addEventListener('click', () => {
+      if (isRunning) return;
+      if (jackpotHit) {
+        resetSimulation();
+      }
+      generateTickets(true);
+    });
+
+    elResetBtn.addEventListener('click', resetSimulation);
+    elBannerResetBtn.addEventListener('click', () => {
+      resetSimulation();
+      generateTickets(true);
+      startSimulation();
+    });
+
+    // =========================================================================
+    // 12. INITIALIZE
+    // =========================================================================
+    initTables();
+    initModalGrids();
+    generateTickets(false);
+    initWorkerPool();
+    renderSpeedControls();
+    updateUI(true);
+  </script>
+</body>
+</html>

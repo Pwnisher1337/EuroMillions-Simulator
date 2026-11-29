@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #070b14;
+  --color-navy-900: #0d1424;
+  --color-navy-800: #141e33;
+  --color-navy-700: #1e2c4a;
+
+  --color-swiss-500: #e11d48;
+  --color-swiss-600: #be123c;
+
+  --color-gold-400: #fbbf24;
+  --color-gold-500: #f59e0b;
+  --color-gold-600: #d97706;
+}
+
+@layer base {
+  body {
+    background-color: #070b14;
+    color: #f1f5f9;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0d1424;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1e2c4a;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type='range']:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    background: #1e2c4a;
+    height: 0.5rem;
+    border-radius: 9999px;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -4px;
+    background-color: #3b82f6;
+    height: 1.15rem;
+    width: 1.15rem;
+    border-radius: 9999px;
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+  }
+  input[type='range']::-moz-range-track {
+    background: #1e2c4a;
+    height: 0.5rem;
+    border-radius: 9999px;
+  }
+  input[type='range']::-moz-range-thumb {
+    background-color: #3b82f6;
+    height: 1.15rem;
+    width: 1.15rem;
+    border-radius: 9999px;
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(251, 191, 36, 0.68);
+  }
+}
+.jackpot-glow {
+  animation: pulseGlow 2.2s infinite;
+}
+
+@keyframes spinCw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spinCcw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes pulseSonar {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+@keyframes corePop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.orbit-cw {
+  animation: spinCw 14s linear infinite;
+  animation-play-state: paused;
+}
+.orbit-ccw {
+  animation: spinCcw 9s linear infinite;
+  animation-play-state: paused;
+}
+.radar-beam {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(56, 189, 248, 0.03) 260deg,
+    rgba(56, 189, 248, 0.38) 345deg,
+    rgba(251, 191, 36, 0.45) 360deg
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.sonar-ring {
+  opacity: 0;
+}
+.bar-shimmer {
+  opacity: 0;
+}
+
+.scanner-active .orbit-cw {
+  animation-duration: 3.2s;
+  animation-play-state: running;
+}
+.scanner-active .orbit-ccw {
+  animation-duration: 2.1s;
+  animation-play-state: running;
+}
+.scanner-active .radar-beam {
+  opacity: 1;
+  animation: spinCw 1.15s linear infinite;
+}
+.scanner-active .sonar-ring {
+  animation: pulseSonar 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.scanner-active .sonar-ring-delay {
+  animation: pulseSonar 1.5s cubic-bezier(0, 0, 0.2, 1) 0.75s infinite;
+}
+.scanner-active .bar-shimmer {
+  opacity: 1;
+  animation: shimmerSweep 1.2s ease-in-out infinite;
+}
+.milestone-pop {
+  animation: corePop 0.32s ease-out;
+}
+.toast-enter {
+  animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}

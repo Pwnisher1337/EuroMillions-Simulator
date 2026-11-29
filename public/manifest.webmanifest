@@ -1,0 +1,18 @@
+{
+  "name": "EuroMillions + Swiss 2nd Chance Simulator",
+  "short_name": "EuroMillions CH",
+  "description": "High-speed 64-bit WebAssembly simulator for EuroMillions, Swiss 2nd Chance, and Super-Star with deterministic replay links and Shadow ETF comparison.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

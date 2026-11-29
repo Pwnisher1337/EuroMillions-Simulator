@@ -1,0 +1,28 @@
+{
+  "name": "euromillions-swiss-simulator",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "High-performance EuroMillions + Swiss 2nd Chance & Super-Star simulator built with WebAssembly SWAR, multi-core Web Workers, Tailwind CSS, and TypeScript.",
+  "scripts": {
+    "dev": "vite",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run build:wasm && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/node": "^22.15.29",
+    "@types/qrcode": "^1.5.5",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4",
+    "wabt": "^1.0.37",
+    "vite": "^6.3.5"
+  }
+}
