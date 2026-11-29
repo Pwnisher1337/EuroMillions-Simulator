@@ -1,13 +1,12 @@
 import { decodeMainMasksInto, decodeStarMaskInto } from '../engine/prng';
-import { getLocale, t } from '../i18n/locales';
+import { t } from '../i18n/locales';
 import { computeEtfPortfolioValue } from '../model/opportunityCost';
 import { EM_MEAN, SC_MEAN } from '../model/payouts';
 import { EM_TIERS, JACKPOT_BASE_ODDS, SC_TIERS } from '../model/tiers';
 import type { SimStore } from '../store';
 import { formatCHF, formatExactCHF, formatInt, formatTimePlayed } from './format';
-import { getHistoricalEquivalent } from './milestoneToasts';
 import { SLIP_DRAW_OPTIONS } from './setupWizard';
-import { renderCompactTimeline } from './timelineView';
+import { CompactTimelineCard } from './timelineView';
 
 export interface SimpleModeCallbacks {
   onChangeTickets(): void;
@@ -68,15 +67,16 @@ export class SimpleModeUI {
   private readonly el80YearsBtn = document.getElementById('simple80YearsBtn') as HTMLButtonElement;
   private readonly elHuntBtn = document.getElementById('simpleHuntBtn') as HTMLButtonElement;
 
-  private readonly elHuntLiveBox = document.getElementById('simpleHuntLiveBox')!;
-  private readonly elHuntEraText = document.getElementById('simpleHuntEraText')!;
+  private readonly elJackpotBanner = document.getElementById('simpleJackpotBanner')!;
+  private readonly elConfettiCanvas = document.getElementById('simpleConfettiCanvas') as HTMLCanvasElement;
+  private readonly elStageLiveView = document.getElementById('simpleStageLiveView')!;
+  private readonly elStageWinView = document.getElementById('simpleStageWinView')!;
+  private readonly elStageStatusDot = document.getElementById('simpleStageStatusDot')!;
+  private readonly elStageStatusTitle = document.getElementById('simpleStageStatusTitle')!;
   private readonly elHuntClosestText = document.getElementById('simpleHuntClosestText')!;
   private readonly elHuntProgressBar = document.getElementById('simpleHuntProgressBar')!;
   private readonly elHuntStatsText = document.getElementById('simpleHuntStatsText')!;
   private readonly elHuntProbText = document.getElementById('simpleHuntProbText')!;
-
-  private readonly elJackpotBanner = document.getElementById('simpleJackpotBanner')!;
-  private readonly elConfettiCanvas = document.getElementById('simpleConfettiCanvas') as HTMLCanvasElement;
   private readonly elJackpotMeta = document.getElementById('simpleJackpotMeta')!;
   private readonly elJackpotAmount = document.getElementById('simpleJackpotAmount')!;
   private readonly elJackpotTaxNote = document.getElementById('simpleJackpotTaxNote')!;
@@ -84,6 +84,7 @@ export class SimpleModeUI {
   private readonly elJackpotTimelineBox = document.getElementById('simpleJackpotTimelineBox')!;
   private readonly elReceiptBtn = document.getElementById('simpleReceiptBtn') as HTMLButtonElement;
   private readonly elPlayAgainBtn = document.getElementById('simplePlayAgainBtn') as HTMLButtonElement;
+  private readonly timelineCard: CompactTimelineCard;
 
   private readonly elOutcomeBanner = document.getElementById('simpleLastOutcomeBanner')!;
   private readonly elLatestEmLabel = document.getElementById('simpleLatestEmLabel')!;
@@ -109,7 +110,6 @@ export class SimpleModeUI {
   private etfDismissed = false;
   private autoNewSeed = true;
   private etfInsightAllowed = true;
-  private lastTimelineRenderKey = '';
   private confettiRaf: number | null = null;
   private readonly tmpMain5 = new Uint8Array(5);
   private readonly tmpStars2 = new Uint8Array(2);
@@ -118,6 +118,9 @@ export class SimpleModeUI {
   constructor(store: SimStore, cb: SimpleModeCallbacks) {
     this.store = store;
     this.cb = cb;
+    this.timelineCard = new CompactTimelineCard(this.elJackpotTimelineBox, () =>
+      this.cb.onOpenTimeline()
+    );
 
     const frag = document.createDocumentFragment();
     SLIP_DRAW_OPTIONS.forEach((d, idx) => {
@@ -186,6 +189,10 @@ export class SimpleModeUI {
       this.etfDismissed = false;
     }
     this.etfInsightAllowed = enabled;
+  }
+
+  refreshTimelineLocale(): void {
+    this.timelineCard.refreshLocale();
   }
 
   stopConfetti(): void {
@@ -438,29 +445,6 @@ export class SimpleModeUI {
         'py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 border border-blue-400/50 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-900/40 transition cursor-pointer';
     }
 
-    // Live Hunt Inline Progress
-    this.elHuntLiveBox.classList.toggle('hidden', !running);
-    if (running) {
-      const pPerDraw = this.store.ticketCount / JACKPOT_BASE_ODDS;
-      const cumProb =
-        this.store.totalDraws > 0
-          ? -Math.expm1(this.store.totalDraws * Math.log1p(-pPerDraw))
-          : 0;
-      const pct = Math.min(99.9, cumProb * 100);
-      this.elHuntEraText.textContent = getHistoricalEquivalent(
-        this.store.getSimulatedYears()
-      );
-      this.elHuntClosestText.textContent = overallBest
-        ? t('simpleHuntClosest', { best: overallBest })
-        : t('simpleHuntNoneYet');
-      this.elHuntStatsText.textContent = t('simpleJackpotDrawsMeta', {
-        draws: formatInt(this.store.totalDraws),
-        years: formatInt(this.store.getSimulatedYears()),
-      });
-      this.elHuntProbText.textContent = `${pct.toFixed(1)}%`;
-      this.elHuntProgressBar.style.width = `${pct}%`;
-    }
-
     const shouldAnimateOutcome =
       !running &&
       this.lastOutcome !== null &&
@@ -515,11 +499,19 @@ export class SimpleModeUI {
       this.elOutcomeBanner.classList.add('hidden');
     }
 
-    // Jackpot Banner
-    this.elJackpotBanner.classList.toggle('hidden', !isJackpot);
+    // Persistent Jackpot & Time Perspective Stage
+    const years = this.store.getSimulatedYears();
+    this.elJackpotBanner.className = isJackpot
+      ? 'relative overflow-hidden rounded-2xl bg-amber-500/15 border border-amber-400/70 p-4 sm:p-5 shadow-xl jackpot-glow transition-colors duration-300'
+      : running
+        ? 'relative overflow-hidden rounded-2xl bg-navy-900 border border-sky-500/45 p-4 sm:p-5 shadow-xl scanner-active transition-colors duration-300'
+        : 'relative overflow-hidden rounded-2xl bg-navy-900 border border-slate-800/90 p-4 sm:p-5 shadow-xl transition-colors duration-300';
+
+    this.elStageLiveView.classList.toggle('hidden', isJackpot);
+    this.elStageWinView.classList.toggle('hidden', !isJackpot);
+
     if (isJackpot) {
       const effJackpot = this.store.getEffectiveJackpotPayout();
-      const years = this.store.getSimulatedYears();
       this.elJackpotAmount.textContent = formatCHF(effJackpot);
       this.elJackpotTaxNote.textContent = this.store.applySwissTax
         ? t('simpleJackpotTaxNote')
@@ -548,18 +540,38 @@ export class SimpleModeUI {
             )
             .join('');
       }
+    } else {
+      const pPerDraw = this.store.ticketCount / JACKPOT_BASE_ODDS;
+      const cumProb =
+        this.store.totalDraws > 0
+          ? -Math.expm1(this.store.totalDraws * Math.log1p(-pPerDraw))
+          : 0;
+      const pct = Math.min(99.9, cumProb * 100);
 
-      const tlKey = `${years}:${getLocale()}`;
-      if (tlKey !== this.lastTimelineRenderKey) {
-        this.lastTimelineRenderKey = tlKey;
-        renderCompactTimeline(this.elJackpotTimelineBox, years, () =>
-          this.cb.onOpenTimeline()
-        );
-      }
-    } else if (this.lastTimelineRenderKey !== '') {
-      this.lastTimelineRenderKey = '';
-      this.elJackpotTimelineBox.innerHTML = '';
+      this.elStageStatusDot.className = running
+        ? 'w-2 h-2 rounded-full bg-sky-400 animate-ping'
+        : this.store.totalDraws > 0
+          ? 'w-2 h-2 rounded-full bg-amber-400'
+          : 'w-2 h-2 rounded-full bg-slate-500';
+      this.elStageStatusTitle.textContent = running
+        ? t('scannerHunting')
+        : this.store.totalDraws > 0
+          ? t('scannerPaused')
+          : t('simpleStageTitle');
+      this.elHuntClosestText.textContent = overallBest
+        ? t('simpleHuntClosest', { best: overallBest })
+        : this.store.totalDraws > 0
+          ? t('simpleHuntNoneYet')
+          : t('simpleStageReadyMeta');
+      this.elHuntStatsText.textContent = t('simpleJackpotDrawsMeta', {
+        draws: formatInt(this.store.totalDraws),
+        years: formatInt(years),
+      });
+      this.elHuntProbText.textContent = `${pct.toFixed(1)}%`;
+      this.elHuntProgressBar.style.width = `${pct}%`;
     }
+
+    this.timelineCard.update(years, isJackpot);
 
     // Latest Winning Balls
     this.elLatestEmLabel.textContent = this.store.hasLatestDraw

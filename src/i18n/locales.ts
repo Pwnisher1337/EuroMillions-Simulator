@@ -248,8 +248,6 @@ const EN = {
   settingsSectionUi: 'Interface & Feedback',
   settingsSoundTitle: 'Sound Effects',
   settingsSoundSub: 'Play win chimes, milestone tones & jackpot fanfare',
-  settingsToastsTitle: 'Historical Milestone Toasts',
-  settingsToastsSub: 'Show timeline callouts (80 yrs, Rütlischwur, Great Pyramid…)',
   settingsSimpleEtfTitle: 'ETF Reality Check (Simple Mode)',
   settingsSimpleEtfSub: 'Show 1-line ETF comparison banner after 1+ simulated year',
   settingsResetDefaultsBtn: 'Reset Defaults',
@@ -338,6 +336,11 @@ const EN = {
   tlCompactHistoryBadge: 'Recorded history: {pct}%',
   tlCompactLifetimeBadge: '1 lifetime: {pct}%',
   tlDrawsCount: '{draws} draws',
+  tlStandbyCallout: 'Play or hunt for 5+2★ to watch historical & geological eras unfold here.',
+  tlNextMilestoneHint: 'Next milestone: {title} ({years})',
+  tlLedgerTodayHunting: 'TODAY — STILL WAITING FOR 5+2★',
+  simpleStageTitle: '5+2★ Jackpot Stage',
+  simpleStageReadyMeta: 'Waiting for first draw',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -564,8 +567,6 @@ const DE: Dictionary = {
   settingsSectionUi: 'Oberfläche & Feedback',
   settingsSoundTitle: 'Soundeffekte',
   settingsSoundSub: 'Gewinn-Klänge, Meilenstein-Töne & Jackpot-Fanfare abspielen',
-  settingsToastsTitle: 'Historische Meilenstein-Hinweise',
-  settingsToastsSub: 'Zeitstrahl-Einblendungen anzeigen (80 J., Rütlischwur, Cheops-Pyramide…)',
   settingsSimpleEtfTitle: 'ETF-Realitätscheck (Einfach-Modus)',
   settingsSimpleEtfSub: 'Einzeiligen ETF-Vergleich ab 1 simuliertem Jahr anzeigen',
   settingsResetDefaultsBtn: 'Standardwerte',
@@ -662,6 +663,11 @@ const DE: Dictionary = {
   tlCompactHistoryBadge: 'Schriftgeschichte: {pct}%',
   tlCompactLifetimeBadge: '1 Leben: {pct}%',
   tlDrawsCount: '{draws} Ziehungen',
+  tlStandbyCallout: 'Spiele oder jage nach 5+2★, um historische & geologische Epochen hier live zu verfolgen.',
+  tlNextMilestoneHint: 'Nächster Meilenstein: {title} ({years})',
+  tlLedgerTodayHunting: 'HEUTE — NOCH KEIN 5+2★ JACKPOT',
+  simpleStageTitle: '5+2★ Jackpot-Bühne',
+  simpleStageReadyMeta: 'Warte auf erste Ziehung',
 };
 
 const FR: Dictionary = {
@@ -885,8 +891,6 @@ const FR: Dictionary = {
   settingsSectionUi: 'Interface & retours',
   settingsSoundTitle: 'Effets sonores',
   settingsSoundSub: 'Jouer les sons de gain, jalons historiques et fanfare jackpot',
-  settingsToastsTitle: 'Alertes historiques',
-  settingsToastsSub: 'Afficher les repères temporels (80 ans, Grütli, Grande Pyramide…)',
   settingsSimpleEtfTitle: 'Constat ETF (Mode Simple)',
   settingsSimpleEtfSub: 'Afficher la comparaison ETF sur 1 ligne après 1 an simulé',
   settingsResetDefaultsBtn: 'Réinitialiser',
@@ -983,6 +987,11 @@ const FR: Dictionary = {
   tlCompactHistoryBadge: 'Histoire écrite : {pct}%',
   tlCompactLifetimeBadge: '1 vie : {pct}%',
   tlDrawsCount: '{draws} tirages',
+  tlStandbyCallout: 'Jouez ou chassez le 5+2★ pour voir défiler les ères historiques et géologiques ici.',
+  tlNextMilestoneHint: 'Prochain jalon : {title} ({years})',
+  tlLedgerTodayHunting: 'AUJOURD’HUI — EN ATTENTE DU 5+2★',
+  simpleStageTitle: 'Scène Jackpot 5+2★',
+  simpleStageReadyMeta: 'En attente du premier tirage',
 };
 
 const IT: Dictionary = {
@@ -1201,8 +1210,6 @@ const IT: Dictionary = {
   settingsSectionUi: 'Interfaccia e feedback',
   settingsSoundTitle: 'Effetti sonori',
   settingsSoundSub: 'Riproduci suoni di vincita, traguardi e fanfara jackpot',
-  settingsToastsTitle: 'Avvisi traguardi storici',
-  settingsToastsSub: 'Mostra richiami storici (80 anni, Grütli, Grande Piramide…)',
   settingsSimpleEtfTitle: 'Confronto ETF (Modalità Semplice)',
   settingsSimpleEtfSub: 'Mostra il riepilogo ETF dopo almeno 1 anno simulato',
   settingsResetDefaultsBtn: 'Predefiniti',
@@ -1299,6 +1306,11 @@ const IT: Dictionary = {
   tlCompactHistoryBadge: 'Storia scritta: {pct}%',
   tlCompactLifetimeBadge: '1 vita: {pct}%',
   tlDrawsCount: '{draws} estrazioni',
+  tlStandbyCallout: 'Gioca o dai la caccia al 5+2★ per vedere scorrere qui le ere storiche e geologiche.',
+  tlNextMilestoneHint: 'Prossimo traguardo: {title} ({years})',
+  tlLedgerTodayHunting: 'OGGI — IN ATTESA DEL 5+2★',
+  simpleStageTitle: 'Palco Jackpot 5+2★',
+  simpleStageReadyMeta: 'In attesa della prima estrazione',
 };
 
 export const SUPPORTED_LOCALES: readonly Locale[] = ['en', 'de', 'fr', 'it'];

@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
 import { computeEtfPortfolioValue } from './model/opportunityCost';
 import { EM_MEAN, SC_MEAN } from './model/payouts';
 import { DRAWS_PER_YEAR, EM_TIERS, LIFETIME_DRAWS, LIFETIME_YEARS, SC_TIERS } from './model/tiers';
+import { getHistoricalEquivalent } from './model/timeline';
 import type { GameModeId } from './modes/types';
 import { buildReplayUrl, decodeReplayHash, encodeReplayHash, type ReplayConfig } from './share/urlCodec';
 import { SimStore, SPEED_METRICS, type SpeedMetric } from './store';
@@ -14,7 +15,6 @@ import { ControlsUI } from './ui/controls';
 import { EtfPanelUI } from './ui/etfPanel';
 import { formatInt, formatSeedHex } from './ui/format';
 import { HallOfFameUI } from './ui/hallOfFame';
-import { MilestoneToastFeed, getHistoricalEquivalent } from './ui/milestoneToasts';
 import { PrizeTablesUI } from './ui/prizeTables';
 import { ReceiptModalUI } from './ui/receiptModal';
 import { ScannerStageUI } from './ui/scannerStage';
@@ -161,9 +161,6 @@ function copyReplayLink(): void {
   settingsModalUI.flashCopiedLink();
 }
 
-const milestoneToasts = new MilestoneToastFeed(
-  document.getElementById('milestoneToastContainer')!
-);
 const telemetryUI = new TelemetryUI(store);
 const etfPanelUI = new EtfPanelUI(store, (rate) => changeEtfRate(rate));
 const prizeTablesUI = new PrizeTablesUI(store);
@@ -204,6 +201,7 @@ function openTimelineModal(): void {
     years: store.getSimulatedYears(),
     isSniperCalendar: store.gameMode === 'sniper',
     ticketCount: store.ticketCount,
+    isJackpot: store.completionReason === 'jackpot',
   });
 }
 
@@ -460,8 +458,11 @@ const simpleModeUI = new SimpleModeUI(store, {
   onOpenReceipt: openReceiptModal,
   onOpenTimeline: openTimelineModal,
   onPlayAgain() {
+    store.gameMode = 'classic';
+    store.speedMetric = 'warp';
     simpleModeUI.clearLastOutcome();
     resetForNewRun();
+    startSimulation();
   },
   onSwitchToAdvanced() {
     setUiMode('advanced');
@@ -530,12 +531,6 @@ const settingsModalUI = new SettingsModalUI(
     onToggleSwissTax: toggleSwissTax,
     onChangeEtfRate: changeEtfRate,
     onToggleSound: toggleSound,
-    onToggleMilestoneToasts() {
-      settings.showMilestoneToasts = !settings.showMilestoneToasts;
-      saveSettings(settings);
-      if (!settings.showMilestoneToasts) milestoneToasts.reset();
-      settingsModalUI.render();
-    },
     onToggleSimpleEtfInsight() {
       settings.showSimpleEtfInsight = !settings.showSimpleEtfInsight;
       saveSettings(settings);
@@ -698,7 +693,6 @@ function canUseWorkersNow(): boolean {
 function resetUiCaches(): void {
   prizeTablesUI.invalidateCache();
   telemetryUI.resetCache();
-  milestoneToasts.reset();
   scannerStageUI.reset();
   simpleModeUI.stopConfetti();
 }
@@ -1015,10 +1009,6 @@ function updateAllUI(fullRedraw = false): void {
     scannerStageUI.updateScanner(true);
   }
 
-  if (settings.showMilestoneToasts && store.totalDraws > 0) {
-    milestoneToasts.checkYears(store.getSimulatedYears());
-  }
-
   const now = performance.now();
   if (fullRedraw || store.completionReason !== 'none' || now - lastTicketLiveRenderTime >= 140) {
     lastTicketLiveRenderTime = now;
@@ -1146,6 +1136,8 @@ function applyLocaleTexts(): void {
   ticketDrawerUI.render();
   hallOfFameUI.render();
   settingsModalUI.render();
+  simpleModeUI.refreshTimelineLocale();
+  scannerStageUI.refreshTimelineLocale();
   timelineModalUI.refreshLocale();
   if (store.completionReason !== 'none') {
     scannerStageUI.refreshVictoryTaxView();

@@ -3,7 +3,6 @@ export interface SimSettings {
   keepTicketsOnNewSeed: boolean;
   applySwissTax: boolean;
   etfAnnualReturn: number;
-  showMilestoneToasts: boolean;
   showSimpleEtfInsight: boolean;
 }
 
@@ -15,7 +14,6 @@ export const DEFAULT_SETTINGS: SimSettings = {
   keepTicketsOnNewSeed: true,
   applySwissTax: true,
   etfAnnualReturn: 0.065,
-  showMilestoneToasts: true,
   showSimpleEtfInsight: true,
 };
 
@@ -36,9 +34,6 @@ export function loadSettings(): SimSettings {
     if (typeof rec.applySwissTax === 'boolean') base.applySwissTax = rec.applySwissTax;
     if (typeof rec.etfAnnualReturn === 'number' && ALLOWED_ETF_RATES.includes(rec.etfAnnualReturn)) {
       base.etfAnnualReturn = rec.etfAnnualReturn;
-    }
-    if (typeof rec.showMilestoneToasts === 'boolean') {
-      base.showMilestoneToasts = rec.showMilestoneToasts;
     }
     if (typeof rec.showSimpleEtfInsight === 'boolean') {
       base.showSimpleEtfInsight = rec.showSimpleEtfInsight;

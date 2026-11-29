@@ -3,7 +3,7 @@ import { EM_TIERS, JACKPOT_BASE_ODDS, LIFETIME_DRAWS, LIFETIME_YEARS } from '../
 import type { SimStore } from '../store';
 import { formatCHF, formatExactCHF, formatInt, formatOrdinal } from './format';
 import { playMilestoneChime } from './soundEffects';
-import { renderCompactTimeline } from './timelineView';
+import { CompactTimelineCard } from './timelineView';
 
 const MILESTONE_TIERS = [6, 5, 4, 3, 2, 1]; // 4+0, 3+2★, 4+1★, 4+2★, 5+0, 5+1★
 
@@ -41,10 +41,10 @@ export class ScannerStageUI {
   private readonly elVictoryTotalWon = document.getElementById('victoryTotalWon')!;
   private readonly elVictoryFinalNetLabel = document.getElementById('victoryFinalNetLabel')!;
   private readonly elVictoryNetBalance = document.getElementById('victoryNetBalance')!;
-  private readonly elVictoryTimelineBox = document.getElementById('victoryTimelineBox')!;
+  private readonly elAdvancedTimelineBox = document.getElementById('advancedTimelineBox')!;
   private readonly elBannerResetBtn = document.getElementById('bannerResetBtn') as HTMLButtonElement;
   private readonly elOpenReceiptBtn = document.getElementById('openReceiptBtn') as HTMLButtonElement;
-  private readonly onOpenTimeline: () => void;
+  private readonly timelineCard: CompactTimelineCard;
 
   private readonly elMilestonePips = Array.from(
     document.querySelectorAll<HTMLElement>('#milestoneGrid .ms-pip')
@@ -65,9 +65,16 @@ export class ScannerStageUI {
     onOpenTimeline: () => void
   ) {
     this.store = store;
-    this.onOpenTimeline = onOpenTimeline;
+    this.timelineCard = new CompactTimelineCard(
+      this.elAdvancedTimelineBox,
+      onOpenTimeline
+    );
     this.elBannerResetBtn.addEventListener('click', onRunAnother);
     this.elOpenReceiptBtn.addEventListener('click', onOpenReceipt);
+  }
+
+  refreshTimelineLocale(): void {
+    this.timelineCard.refreshLocale();
   }
 
   getLastLuckBadgeText(): string {
@@ -103,11 +110,10 @@ export class ScannerStageUI {
       'pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(59,130,246,0.10),transparent_70%)] transition-all duration-500';
     this.elCalcStageView.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
     this.elVictoryStageView.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
-    this.elVictoryTimelineBox.classList.add('hidden');
-    this.elVictoryTimelineBox.innerHTML = '';
     this.elScannerPingDot.className = 'w-2 h-2 rounded-full bg-slate-500';
     this.elScannerStateTitle.textContent = t('scannerTitle');
     this.elScannerLiveStatus.textContent = t('scannerReady');
+    this.timelineCard.update(0, false);
     this.updateScanner();
   }
 
@@ -256,6 +262,11 @@ export class ScannerStageUI {
         ? 'relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-amber-400/70 flex flex-col items-center justify-center shadow-md shadow-amber-500/20 milestone-pop transition-colors duration-300'
         : 'relative z-10 w-20 h-20 rounded-full bg-navy-950/95 border border-sky-400/60 flex flex-col items-center justify-center shadow-md shadow-sky-500/15 milestone-pop transition-colors duration-300';
     }
+
+    this.timelineCard.update(
+      this.store.getSimulatedYears(),
+      this.store.completionReason === 'jackpot'
+    );
   }
 
   showCompletionStage(animateCounter = true): void {
@@ -312,6 +323,7 @@ export class ScannerStageUI {
 
     this.elCalcStageView.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
     this.elVictoryStageView.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+    this.timelineCard.update(this.store.getSimulatedYears(), reason === 'jackpot');
   }
 
   refreshVictoryTaxView(): void {
@@ -408,9 +420,6 @@ export class ScannerStageUI {
         ? 'font-extrabold text-emerald-300 truncate'
         : 'font-extrabold text-rose-400 truncate';
 
-    this.elVictoryTimelineBox.classList.remove('hidden');
-    renderCompactTimeline(this.elVictoryTimelineBox, years, this.onOpenTimeline);
-
     if (animateCounter) {
       this.animateCounter(effJackpot);
     } else {
@@ -460,8 +469,6 @@ export class ScannerStageUI {
       balance >= 0
         ? 'font-extrabold text-emerald-300 truncate'
         : 'font-extrabold text-rose-400 truncate';
-    this.elVictoryTimelineBox.classList.add('hidden');
-    this.elVictoryTimelineBox.innerHTML = '';
   }
 
   private animateCounter(targetPayout: number): void {

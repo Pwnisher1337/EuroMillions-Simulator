@@ -20,7 +20,6 @@ describe('Settings, Seed Parsing & Seed Rotation', () => {
     expect(s).toEqual(DEFAULT_SETTINGS);
     expect(s.autoNewSeed).toBe(true);
     expect(s.keepTicketsOnNewSeed).toBe(true);
-    expect(s.showMilestoneToasts).toBe(true);
     expect(s.showSimpleEtfInsight).toBe(true);
   });
 

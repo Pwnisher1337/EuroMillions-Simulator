@@ -14,7 +14,6 @@ export interface SettingsModalCallbacks {
   onToggleSwissTax(): void;
   onChangeEtfRate(rate: number): void;
   onToggleSound(): void;
-  onToggleMilestoneToasts(): void;
   onToggleSimpleEtfInsight(): void;
   onResetDefaults(): void;
 }
@@ -63,10 +62,6 @@ export class SettingsModalUI {
   private readonly elSoundTitle = document.getElementById('settingsSoundTitleText')!;
   private readonly elSoundSub = document.getElementById('settingsSoundSubText')!;
   private readonly elSoundBtn = document.getElementById('settingsSoundBtn') as HTMLButtonElement;
-
-  private readonly elToastsTitle = document.getElementById('settingsToastsTitleText')!;
-  private readonly elToastsSub = document.getElementById('settingsToastsSubText')!;
-  private readonly elToastsBtn = document.getElementById('settingsToastsBtn') as HTMLButtonElement;
 
   private readonly elSimpleEtfTitle = document.getElementById('settingsSimpleEtfTitleText')!;
   private readonly elSimpleEtfSub = document.getElementById('settingsSimpleEtfSubText')!;
@@ -141,7 +136,6 @@ export class SettingsModalUI {
       });
     });
     this.elSoundBtn.addEventListener('click', () => this.cb.onToggleSound());
-    this.elToastsBtn.addEventListener('click', () => this.cb.onToggleMilestoneToasts());
     this.elSimpleEtfBtn.addEventListener('click', () =>
       this.cb.onToggleSimpleEtfInsight()
     );
@@ -246,8 +240,6 @@ export class SettingsModalUI {
     this.elSectionUi.textContent = t('settingsSectionUi');
     this.elSoundTitle.textContent = t('settingsSoundTitle');
     this.elSoundSub.textContent = t('settingsSoundSub');
-    this.elToastsTitle.textContent = t('settingsToastsTitle');
-    this.elToastsSub.textContent = t('settingsToastsSub');
     this.elSimpleEtfTitle.textContent = t('settingsSimpleEtfTitle');
     this.elSimpleEtfSub.textContent = t('settingsSimpleEtfSub');
 
@@ -287,7 +279,6 @@ export class SettingsModalUI {
     });
 
     this.renderSwitch(this.elSoundBtn, !isSoundMuted(), false, 'emerald');
-    this.renderSwitch(this.elToastsBtn, s.showMilestoneToasts, false, 'emerald');
     this.renderSwitch(this.elSimpleEtfBtn, s.showSimpleEtfInsight, false, 'sky');
   }
 }

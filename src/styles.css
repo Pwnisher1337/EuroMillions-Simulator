@@ -131,16 +131,6 @@
     transform: scale(1);
   }
 }
-@keyframes toastSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateY(12px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
 
 .orbit-cw {
   animation: spinCw 14s linear infinite;
@@ -192,9 +182,6 @@
 }
 .milestone-pop {
   animation: corePop 0.32s ease-out;
-}
-.toast-enter {
-  animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .swisslos-card {
@@ -280,7 +267,6 @@
   .sonar-ring-delay,
   .bar-shimmer,
   .milestone-pop,
-  .toast-enter,
   .ball-pop,
   .outcome-flash {
     animation: none !important;
