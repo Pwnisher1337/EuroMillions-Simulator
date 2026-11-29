@@ -1,7 +1,7 @@
 import { t } from '../i18n/locales';
 import { EM_TIERS, JACKPOT_BASE_ODDS, LIFETIME_DRAWS, LIFETIME_YEARS } from '../model/tiers';
 import type { SimStore } from '../store';
-import { formatCHF, formatExactCHF, formatInt, formatOrdinal } from './format';
+import { formatCHF, formatExactCHF, formatInt, formatOrdinal, formatTimePlayed } from './format';
 import { playMilestoneChime } from './soundEffects';
 import { CompactTimelineCard } from './timelineView';
 
@@ -36,7 +36,9 @@ export class ScannerStageUI {
   private readonly elVictoryDrawMeta = document.getElementById('victoryDrawMeta')!;
   private readonly elVictoryBallsRow = document.getElementById('victoryBallsRow')!;
   private readonly elVictoryDrawsLabel = document.getElementById('victoryDrawsLabel')!;
-  private readonly elVictoryDrawsTime = document.getElementById('victoryDrawsTime')!;
+  private readonly elVictoryDrawsVal = document.getElementById('victoryDrawsVal')!;
+  private readonly elVictoryTimeLabel = document.getElementById('victoryTimeLabel')!;
+  private readonly elVictoryTimeVal = document.getElementById('victoryTimeVal')!;
   private readonly elVictorySpent = document.getElementById('victorySpent')!;
   private readonly elVictoryTotalWon = document.getElementById('victoryTotalWon')!;
   private readonly elVictoryFinalNetLabel = document.getElementById('victoryFinalNetLabel')!;
@@ -334,7 +336,6 @@ export class ScannerStageUI {
   private renderJackpotHero(animateCounter: boolean): void {
     const totalWon = this.store.getEffectiveTotalWon();
     const balance = totalWon - this.store.totalSpent;
-    const years = this.store.getSimulatedYears();
     const effJackpot = this.store.getEffectiveJackpotPayout();
 
     const pPerDraw = this.store.ticketCount / JACKPOT_BASE_ODDS;
@@ -402,14 +403,17 @@ export class ScannerStageUI {
           .join('');
     }
 
-    this.elVictoryDrawsLabel.textContent =
-      this.store.gameMode === 'sniper'
-        ? t('victoryCalendarTime')
-        : t('victoryDrawsTime');
-    this.elVictoryDrawsTime.textContent =
-      this.store.gameMode === 'sniper'
-        ? `${formatInt(this.store.totalDraws)} played • ${formatInt(years)}y cal.`
-        : `${formatInt(this.store.totalDraws)} (${formatInt(years)}y)`;
+    const isSniper = this.store.gameMode === 'sniper';
+    this.elVictoryDrawsLabel.textContent = isSniper
+      ? t('playedDrawsLabel')
+      : t('totalDrawsLabel');
+    this.elVictoryDrawsVal.textContent = formatInt(this.store.totalDraws);
+    this.elVictoryTimeLabel.textContent = isSniper
+      ? t('calendarWaitedLabel')
+      : t('timePlayedLabel');
+    this.elVictoryTimeVal.textContent = formatTimePlayed(
+      this.store.getCalendarDrawsForTime()
+    );
 
     this.elVictorySpent.textContent = formatExactCHF(this.store.totalSpent);
     this.elVictoryTotalWon.textContent = formatExactCHF(totalWon);
@@ -443,7 +447,6 @@ export class ScannerStageUI {
 
     const totalWon = this.store.getEffectiveTotalWon();
     const balance = totalWon - this.store.totalSpent;
-    const years = (this.store.totalDraws / 104.355).toFixed(1);
 
     // Show best achieved EuroMillions tier badge inside ball row
     let bestEm = 99;
@@ -459,8 +462,12 @@ export class ScannerStageUI {
         : 'No Tier Matches';
     this.elVictoryBallsRow.innerHTML = `<span class="text-xs font-mono text-sky-300 font-bold">${bestText}</span>`;
 
-    this.elVictoryDrawsLabel.textContent = t('victoryDrawsTime');
-    this.elVictoryDrawsTime.textContent = `${formatInt(this.store.totalDraws)} (${years}y)`;
+    this.elVictoryDrawsLabel.textContent = t('totalDrawsLabel');
+    this.elVictoryDrawsVal.textContent = formatInt(this.store.totalDraws);
+    this.elVictoryTimeLabel.textContent = t('timePlayedLabel');
+    this.elVictoryTimeVal.textContent = formatTimePlayed(
+      this.store.getCalendarDrawsForTime()
+    );
     this.elVictorySpent.textContent = formatExactCHF(this.store.totalSpent);
     this.elVictoryTotalWon.textContent = formatExactCHF(totalWon);
     this.elVictoryFinalNetLabel.textContent = t('victoryFinalNet');
