@@ -1,10 +1,15 @@
 import { decodeMainMasksInto, decodeStarMaskInto } from '../engine/prng';
 import { t } from '../i18n/locales';
 import { computeEtfPortfolioValue } from '../model/opportunityCost';
-import { EM_MEAN, SC_MEAN } from '../model/payouts';
-import { EM_TIERS, JACKPOT_BASE_ODDS, SC_TIERS } from '../model/tiers';
+import { JACKPOT_BASE_ODDS } from '../model/tiers';
 import type { SimStore } from '../store';
-import { formatCHF, formatExactCHF, formatInt, formatTimePlayed } from './format';
+import {
+  formatBestHitTier,
+  formatCHF,
+  formatExactCHF,
+  formatInt,
+  formatTimePlayed,
+} from './format';
 import { SLIP_DRAW_OPTIONS } from './setupWizard';
 import { CompactTimelineCard } from './timelineView';
 
@@ -292,15 +297,7 @@ export class SimpleModeUI {
         break;
       }
     }
-    if (emBest >= 99 && scBest >= 99) return null;
-    if (emBest < 99 && scBest < 99) {
-      if (SC_MEAN[scBest] > EM_MEAN[emBest]) {
-        return `${SC_TIERS[scBest].main} (2nd)`;
-      }
-      return `${EM_TIERS[emBest].main}+${EM_TIERS[emBest].stars}★`;
-    }
-    if (emBest < 99) return `${EM_TIERS[emBest].main}+${EM_TIERS[emBest].stars}★`;
-    return `${SC_TIERS[scBest].main} (2nd)`;
+    return formatBestHitTier(emBest, scBest);
   }
 
   private getTotalWinsCount(): number {

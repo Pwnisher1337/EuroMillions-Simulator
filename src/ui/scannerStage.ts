@@ -79,6 +79,12 @@ export class ScannerStageUI {
     this.timelineCard.refreshLocale();
   }
 
+  showInstantLifetimeSummary(): void {
+    this.setRunningState(false, '');
+    this.elScannerStateTitle.textContent = `1 Lifetime (${LIFETIME_YEARS}y)`;
+    this.elScannerLiveStatus.textContent = `${formatInt(LIFETIME_DRAWS)} draws simulated`;
+  }
+
   getLastLuckBadgeText(): string {
     return this.lastLuckLabel || 'Run';
   }

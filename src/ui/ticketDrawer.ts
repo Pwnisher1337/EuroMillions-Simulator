@@ -1,8 +1,6 @@
 import { t } from '../i18n/locales';
-import { EM_TIERS, SC_TIERS } from '../model/tiers';
-import { EM_MEAN, SC_MEAN } from '../model/payouts';
 import type { SimStore } from '../store';
-import { formatCHF, formatInt } from './format';
+import { formatBestHitTier, formatCHF, formatInt } from './format';
 
 export class TicketDrawerUI {
   private readonly store: SimStore;
@@ -54,7 +52,6 @@ export class TicketDrawerUI {
   setUiMode(mode: 'simple' | 'advanced'): void {
     this.uiMode = mode;
     this.applyContainerLayoutClass();
-    this.render();
   }
 
   private applyContainerLayoutClass(): void {
@@ -74,17 +71,12 @@ export class TicketDrawerUI {
   }
 
   private formatTicketBestHit(slotIdx: number): string {
-    const emT = this.store.tkBestEmTier[slotIdx];
-    const scT = this.store.tkBestScTier[slotIdx];
-    if (emT >= 99 && scT >= 99) return '—';
-    if (emT < 99 && scT < 99) {
-      if (SC_MEAN[scT] > EM_MEAN[emT]) {
-        return `${SC_TIERS[scT].main} (2nd)`;
-      }
-      return `${EM_TIERS[emT].main}+${EM_TIERS[emT].stars}★`;
-    }
-    if (emT < 99) return `${EM_TIERS[emT].main}+${EM_TIERS[emT].stars}★`;
-    return `${SC_TIERS[scT].main} (2nd)`;
+    return (
+      formatBestHitTier(
+        this.store.tkBestEmTier[slotIdx],
+        this.store.tkBestScTier[slotIdx]
+      ) ?? '—'
+    );
   }
 
   render(): void {

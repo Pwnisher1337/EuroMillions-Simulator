@@ -1,6 +1,19 @@
-import { DAYS_PER_YEAR, DRAWS_PER_DAY } from '../model/tiers';
+import { EM_MEAN, SC_MEAN } from '../model/payouts';
+import { DAYS_PER_YEAR, DRAWS_PER_DAY, EM_TIERS, SC_TIERS } from '../model/tiers';
 
 const intFmt = new Intl.NumberFormat('en-US');
+
+export function formatBestHitTier(emTier: number, scTier: number): string | null {
+  if (emTier >= 99 && scTier >= 99) return null;
+  if (emTier < 99 && scTier < 99) {
+    if (SC_MEAN[scTier] > EM_MEAN[emTier]) {
+      return `${SC_TIERS[scTier].main} (2nd)`;
+    }
+    return `${EM_TIERS[emTier].main}+${EM_TIERS[emTier].stars}★`;
+  }
+  if (emTier < 99) return `${EM_TIERS[emTier].main}+${EM_TIERS[emTier].stars}★`;
+  return `${SC_TIERS[scTier].main} (2nd)`;
+}
 
 export function formatCHF(amount: number): string {
   const sign = amount < 0 ? '-' : '';

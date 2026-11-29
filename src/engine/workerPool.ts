@@ -52,10 +52,12 @@ export class OrderedBlockCommitter {
 }
 
 export class WorkerPool {
-  readonly threadCount: number;
-  readonly available: boolean;
   private readonly workers: Worker[] = [];
   private readonly committer = new OrderedBlockCommitter();
+  private readonly plannedThreads: number;
+  private latestTickets: Ticket[];
+  private initialized = false;
+  private initFailed = false;
   private runEpoch = 0;
   private nextDispatchBlock = 0;
   private activeMasterSeed = 1;
@@ -67,27 +69,67 @@ export class WorkerPool {
   private onCommit: CommitBlockCallback | null = null;
 
   constructor(initialTickets: Ticket[]) {
-    let threads = 1;
+    this.latestTickets = initialTickets;
+    this.plannedThreads =
+      typeof Worker !== 'undefined'
+        ? Math.max(
+            1,
+            Math.min(
+              (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4,
+              24
+            )
+          )
+        : 0;
+  }
+
+  get threadCount(): number {
+    return this.initialized ? this.workers.length : this.plannedThreads;
+  }
+
+  get available(): boolean {
+    return (
+      !this.initFailed &&
+      (this.initialized ? this.workers.length > 0 : this.plannedThreads > 0)
+    );
+  }
+
+  private ensureInitialized(): boolean {
+    if (this.initialized) return this.workers.length > 0;
+    if (this.initFailed || this.plannedThreads === 0) return false;
+    this.initialized = true;
     try {
-      threads = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 24));
-      for (let i = 0; i < threads; i++) {
-        const w = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
-        w.onmessage = (e: MessageEvent<Int32Array>) => this.handleWorkerResult(w, e.data);
+      for (let i = 0; i < this.plannedThreads; i++) {
+        const w = new Worker(new URL('./sim.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        w.onmessage = (e: MessageEvent<Int32Array>) =>
+          this.handleWorkerResult(w, e.data);
         w.onerror = () => {
           // If worker creation or module loading fails in a restricted host, fall back gracefully
+          this.initFailed = true;
           this.halt();
         };
-        w.postMessage({ type: 'init', tickets: initialTickets });
+        w.postMessage({ type: 'init', tickets: this.latestTickets });
         this.workers.push(w);
       }
     } catch {
+      for (const w of this.workers) {
+        try {
+          w.terminate();
+        } catch {
+          // ignore
+        }
+      }
       this.workers.length = 0;
+      this.initFailed = true;
+      return false;
     }
-    this.threadCount = this.workers.length;
-    this.available = this.workers.length > 0;
+    return this.workers.length > 0;
   }
 
   setTickets(tickets: Ticket[]): void {
+    this.latestTickets = tickets;
+    if (!this.initialized) return;
     for (const w of this.workers) {
       w.postMessage({ type: 'tickets', tickets });
     }
@@ -102,8 +144,8 @@ export class WorkerPool {
     randomEachDraw?: boolean;
     ticketCount?: number;
     onCommit: CommitBlockCallback;
-  }): void {
-    if (!this.available) return;
+  }): boolean {
+    if (!this.ensureInitialized()) return false;
     this.runEpoch++;
     this.activeMasterSeed = opts.masterSeed >>> 0;
     this.nextDispatchBlock = opts.startBlockId;
@@ -136,6 +178,7 @@ export class WorkerPool {
         }
       }
     }
+    return true;
   }
 
   halt(): void {
@@ -153,6 +196,7 @@ export class WorkerPool {
       w.terminate();
     }
     this.workers.length = 0;
+    this.initialized = false;
   }
 
   private handleWorkerResult(worker: Worker, data: Int32Array): void {
