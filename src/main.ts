@@ -83,9 +83,7 @@ const views: UiViews = {
     onToggleRandomEachDraw: () => controller.toggleRandomEachDraw(),
     onOpenSettings: () => views.settingsModalUI.open(),
   }),
-  hallOfFameUI: new HallOfFameUI((seed, ticketCount, mode) =>
-    controller.onReplayHallOfFame(seed, ticketCount, mode)
-  ),
+  hallOfFameUI: new HallOfFameUI((rec) => controller.onReplayHallOfFame(rec)),
   scannerStageUI: new ScannerStageUI(
     store,
     () => {

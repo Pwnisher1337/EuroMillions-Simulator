@@ -10,8 +10,10 @@ import {
   playSmallWinChime,
   setSoundMuted,
 } from '../ui/soundEffects';
+import type { JackpotRecord } from '../ui/hallOfFame';
+import { applyReplayConfig } from './bootstrap';
 import type { LayoutManager, UiViews } from './layoutManager';
-import type { ShareActions } from './shareActions';
+import { type ShareActions, buildCurrentReplayConfig } from './shareActions';
 import type { SimRunner } from './simRunner';
 
 export class AppController {
@@ -105,6 +107,7 @@ export class AppController {
         jackpotNet: this.store.getEffectiveJackpotPayout(),
         netBalance: this.store.getEffectiveTotalWon() - this.store.totalSpent,
         mode: this.store.gameMode,
+        replay: buildCurrentReplayConfig(this.store),
       });
       if (this.store.gameMode === 'lifetime') {
         v.hallOfFameUI.recordLifetimeCompleted(true);
@@ -459,12 +462,21 @@ export class AppController {
     this.layout.updateAllUI(true);
   }
 
-  onReplayHallOfFame(seed: number, ticketCount: number, mode: GameModeId): void {
+  onReplayHallOfFame(rec: JackpotRecord): void {
     this.simRunner.stop(false);
-    this.store.gameMode = mode;
-    this.store.setTicketCount(ticketCount);
-    this.store.setMasterSeed(seed, true);
+    applyReplayConfig(
+      this.store,
+      rec.replay ?? {
+        // Old records only kept these; the rest comes from the current settings.
+        seed: rec.seed,
+        ticketCount: rec.ticketCount,
+        mode: rec.mode,
+        applySwissTax: this.store.applySwissTax,
+        enableSuperStar: this.store.enableSuperStar,
+      }
+    );
     this.simRunner.syncTickets();
+    this.layout.renderSettingsIfOpen();
     this.layout.resetUiCaches();
     this.views!.controlsUI.renderAll();
     this.layout.updateAllUI(true);

@@ -1,5 +1,7 @@
 # EuroMillions + Swiss 2nd Chance — Transition Plan
 
+> **Status (November 2026): done.** All four phases below are built and live: the Vite + TypeScript app in `src/`, the readable WAT kernel, block-deterministic replay links, all four game modes, the receipt, the Hall of Fame, the PWA and `EN / DE / FR / IT`. The original single-file prototype (`euromillions_swiss_2nd_chance_simulator.html`) has been removed from the repository; it is still in the git history (`git show ea61077:euromillions_swiss_2nd_chance_simulator.html`). The rest of this document is kept as the original plan, so file lists and numbers describe the plan, not necessarily the current code. Notable differences: `main.ts` is now split into `src/app/` modules, there is a Simple mode next to the Advanced cockpit, and milestones live in `src/model/timeline.ts` with a timeline view instead of `milestoneToasts.ts`.
+
 > **Core Requirement:** Every architectural decision, simulation feature, and social/game mechanic in this plan is **100% static and serverless**, engineered to run at zero cost on **GitHub Pages** (`https://<username>.github.io/<repo>/`) with automated deployment via **GitHub Actions**.
 
 ---

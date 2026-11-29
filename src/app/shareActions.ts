@@ -1,10 +1,18 @@
-import { getLocale, t } from '../i18n/locales';
+import { type I18nKey, getLocale, t } from '../i18n/locales';
 import { computeEtfPortfolioValue } from '../model/opportunityCost';
 import { getHistoricalEquivalent } from '../model/timeline';
 import type { ReceiptData } from '../share/receiptCanvas';
 import { buildReplayUrl, encodeReplayHash, type ReplayConfig } from '../share/urlCodec';
 import type { SimStore } from '../store';
 import { formatSeedHex } from '../ui/format';
+import type { GameModeId } from '../modes/types';
+
+const MODE_LABEL_KEYS: Record<GameModeId, I18nKey> = {
+  classic: 'modeClassic',
+  lifetime: 'modeLifetime',
+  bankroll: 'modeBankroll',
+  sniper: 'modeSniper',
+};
 import type { ReceiptModalUI } from '../ui/receiptModal';
 import type { TimelineModalParams, TimelineModalUI } from '../ui/timelineModal';
 
@@ -29,6 +37,37 @@ export function buildCurrentReplayConfig(store: SimStore): ReplayConfig {
     ...(store.randomEachDraw ? { randomEachDraw: true } : {}),
     customTickets: customs.length > 0 ? customs : undefined,
   };
+}
+
+let loadNoticeTimer: number | undefined;
+
+/**
+ * Lazy chunks can fail to load offline, or after a deploy replaced the files an
+ * open page still points to. Tell the user instead of silently doing nothing.
+ */
+function showLoadFailedNotice(): void {
+  let el = document.getElementById('loadFailedNotice');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'loadFailedNotice';
+    el.setAttribute('role', 'alert');
+    el.className =
+      'fixed left-1/2 bottom-6 -translate-x-1/2 z-[100] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-xl bg-rose-950/95 border border-rose-500/50 text-rose-100 text-sm font-semibold shadow-xl flex items-center gap-3';
+    const text = document.createElement('span');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      'shrink-0 px-3 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-xs font-bold cursor-pointer';
+    btn.addEventListener('click', () => window.location.reload());
+    el.append(text, btn);
+    document.body.appendChild(el);
+  }
+  const [text, btn] = el.children as unknown as [HTMLElement, HTMLElement];
+  text.textContent = t('loadFailedNotice');
+  btn.textContent = t('loadFailedReload');
+  el.classList.remove('hidden');
+  window.clearTimeout(loadNoticeTimer);
+  loadNoticeTimer = window.setTimeout(() => el?.classList.add('hidden'), 8000);
 }
 
 export class ShareActions {
@@ -108,7 +147,7 @@ export class ShareActions {
     };
     void this.getTimelineModal()
       .then((modal) => modal.open(params))
-      .catch(() => undefined);
+      .catch(() => showLoadFailedNotice());
   }
 
   openReceiptModal(): void {
@@ -144,25 +183,32 @@ export class ShareActions {
       labels: {
         subtitle: 'SWISSLOS / LOTERIE ROMANDE SIMULATOR',
         modeLabel: t('gameModeLabel'),
+        modeValue: t(MODE_LABEL_KEYS[this.store.gameMode]),
         seedLabel: t('seedLabel'),
         drawsLabel: t('totalDrawsLabel'),
         yearsLabel: t('timePlayedLabel'),
-        historyLabel: 'Timeline',
+        historyLabel: t('receiptTimelineLabel'),
         ticketsHeader: t('ticketsSectionTitle'),
         spentLabel: t('totalSpentLabel'),
-        emWonLabel: 'EuroMillions Won',
-        scWonLabel: '2nd Chance Won',
-        ssWonLabel: 'Super-Star Won',
-        jackpotLabel: 'Gross Jackpot',
-        taxLabel: 'Swiss Tax (BGS)',
+        emWonLabel: t('receiptEmWonLabel'),
+        scWonLabel: t('receiptScWonLabel'),
+        ssWonLabel: t('receiptSsWonLabel'),
+        jackpotLabel: t('receiptJackpotGrossLabel'),
+        taxLabel: t('receiptSwissTaxLabel'),
         netLabel: t('victoryFinalNet'),
-        etfLabel: `Shadow ETF (${(this.store.etfAnnualReturn * 100).toFixed(1)}%)`,
-        scanReplay: 'Scan to Replay Exact Seed',
+        etfLabel: t('receiptEtfLabel', {
+          rate: (this.store.etfAnnualReturn * 100).toFixed(1),
+        }),
+        scanReplay: t('receiptScanReplay'),
+        yearsValue: t('receiptYears', { years: years.toLocaleString('en-US') }),
+        taxOff: t('receiptTaxOff'),
+        deterministicLine: t('receiptDeterministic'),
+        editionLine: t('receiptEdition'),
       },
     };
     void this.getReceiptModal()
       .then((modal) => modal.open(data))
-      .catch(() => undefined);
+      .catch(() => showLoadFailedNotice());
   }
 
   refreshTimelineLocale(): void {

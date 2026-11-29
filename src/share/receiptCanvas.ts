@@ -26,6 +26,7 @@ export interface ReceiptData {
   labels: {
     subtitle: string;
     modeLabel: string;
+    modeValue: string;
     seedLabel: string;
     drawsLabel: string;
     yearsLabel: string;
@@ -40,6 +41,10 @@ export interface ReceiptData {
     netLabel: string;
     etfLabel: string;
     scanReplay: string;
+    yearsValue: string;
+    taxOff: string;
+    deterministicLine: string;
+    editionLine: string;
   };
 }
 
@@ -139,13 +144,13 @@ export function renderReceiptCanvas(data: ReceiptData): HTMLCanvasElement {
   ctx.fillText(data.labels.subtitle, 112, 96);
 
   let y = 154;
-  drawRow(ctx, data.labels.modeLabel, data.mode.toUpperCase(), y, '#52525b', '#18181b', true);
+  drawRow(ctx, data.labels.modeLabel, data.labels.modeValue.toUpperCase(), y, '#52525b', '#18181b', true);
   y += 32;
   drawRow(ctx, data.labels.seedLabel, `#${data.seedHex} (${data.luckBadgeText})`, y, '#52525b', '#18181b');
   y += 32;
   drawRow(ctx, data.labels.drawsLabel, data.draws.toLocaleString('en-US'), y, '#52525b', '#18181b', true);
   y += 32;
-  drawRow(ctx, data.labels.yearsLabel, `${data.calendarYears.toLocaleString('en-US')} yrs`, y, '#52525b', '#18181b');
+  drawRow(ctx, data.labels.yearsLabel, data.labels.yearsValue, y, '#52525b', '#18181b');
   y += 32;
   drawRow(ctx, data.labels.historyLabel, data.historicalEquivalent, y, '#52525b', '#b45309', true);
 
@@ -194,7 +199,7 @@ export function renderReceiptCanvas(data: ReceiptData): HTMLCanvasElement {
   drawRow(
     ctx,
     data.labels.taxLabel,
-    data.applySwissTax ? fmtCHF(-data.swissTaxPaid) : 'OFF (Gross)',
+    data.applySwissTax ? fmtCHF(-data.swissTaxPaid) : data.labels.taxOff,
     y,
     '#52525b',
     data.applySwissTax && data.swissTaxPaid > 0 ? '#be123c' : '#52525b'
@@ -248,12 +253,13 @@ export function renderReceiptCanvas(data: ReceiptData): HTMLCanvasElement {
 
   ctx.fillStyle = '#18181b';
   ctx.font = '700 21px "Inter", system-ui, sans-serif';
-  ctx.fillText(data.labels.scanReplay, qrX + qrPx + 28, qrY + 42);
+  // Translated labels can be longer; squeeze them to fit next to the QR code.
+  ctx.fillText(data.labels.scanReplay, qrX + qrPx + 28, qrY + 42, 716 - (qrX + qrPx + 28));
   ctx.font = '500 17px "JetBrains Mono", monospace';
   ctx.fillStyle = '#52525b';
   ctx.fillText(`Seed: 0x${data.seedHex}`, qrX + qrPx + 28, qrY + 78);
-  ctx.fillText('100% Deterministic Replay', qrX + qrPx + 28, qrY + 106);
-  ctx.fillText('github.io Static WASM Edition', qrX + qrPx + 28, qrY + 134);
+  ctx.fillText(data.labels.deterministicLine, qrX + qrPx + 28, qrY + 106);
+  ctx.fillText(data.labels.editionLine, qrX + qrPx + 28, qrY + 134);
 
   return canvas;
 }

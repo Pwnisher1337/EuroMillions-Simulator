@@ -1,9 +1,15 @@
 import { t } from '../i18n/locales';
 import { JACKPOT_BASE_ODDS } from '../model/tiers';
 import type { GameModeId } from '../modes/types';
+import type { ReplayConfig } from '../share/urlCodec';
 import { formatCHF, formatInt, formatOrdinal, formatSeedHex } from './format';
 
 const HOF_STORAGE_KEY = 'em_sim_hof_v1';
+/**
+ * 2: Lifetime-mode results before this version could be inflated (a warp run
+ * paid a whole 200,000-draw block instead of 8,348 draws), so they are dropped.
+ */
+const HOF_SCHEMA = 2;
 
 export interface JackpotRecord {
   id: string;
@@ -16,9 +22,12 @@ export interface JackpotRecord {
   netBalance: number;
   mode: GameModeId;
   timestamp: number;
+  /** Full run settings, so a replay reproduces the same run. Missing on old records. */
+  replay?: ReplayConfig;
 }
 
 export interface HallOfFameData {
+  schema: number;
   jackpotRuns: JackpotRecord[];
   lifetimesCount: number;
   lifetimeJackpots: number;
@@ -28,6 +37,7 @@ export interface HallOfFameData {
 
 function defaultData(): HallOfFameData {
   return {
+    schema: HOF_SCHEMA,
     jackpotRuns: [],
     lifetimesCount: 0,
     lifetimeJackpots: 0,
@@ -36,9 +46,35 @@ function defaultData(): HallOfFameData {
   };
 }
 
+/** Validates stored data and upgrades older versions. Exported for tests. */
+export function parseHallOfFameData(raw: unknown): {
+  data: HallOfFameData;
+  migrated: boolean;
+} {
+  const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<HallOfFameData>;
+  const data: HallOfFameData = {
+    schema: HOF_SCHEMA,
+    jackpotRuns: Array.isArray(parsed.jackpotRuns) ? parsed.jackpotRuns : [],
+    lifetimesCount: Number(parsed.lifetimesCount) || 0,
+    lifetimeJackpots: Number(parsed.lifetimeJackpots) || 0,
+    bestBankrollDraws: Number(parsed.bestBankrollDraws) || 0,
+    bestBankrollSeed: Number(parsed.bestBankrollSeed) || 0,
+  };
+  const migrated = (Number(parsed.schema) || 1) < HOF_SCHEMA;
+  if (migrated) {
+    const kept = data.jackpotRuns.filter((r) => r.mode !== 'lifetime');
+    data.lifetimeJackpots = Math.max(
+      0,
+      data.lifetimeJackpots - (data.jackpotRuns.length - kept.length)
+    );
+    data.jackpotRuns = kept;
+  }
+  return { data, migrated };
+}
+
 export class HallOfFameUI {
   private data: HallOfFameData;
-  private readonly onReplaySeed: (seed: number, ticketCount: number, mode: GameModeId) => void;
+  private readonly onReplay: (rec: JackpotRecord) => void;
 
   private readonly elLuckiestVal = document.getElementById('hofLuckiestVal')!;
   private readonly elCursedVal = document.getElementById('hofCursedVal')!;
@@ -48,8 +84,8 @@ export class HallOfFameUI {
   private readonly elRunsList = document.getElementById('hofRunsList')!;
   private readonly elClearBtn = document.getElementById('hofClearBtn')!;
 
-  constructor(onReplaySeed: (seed: number, ticketCount: number, mode: GameModeId) => void) {
-    this.onReplaySeed = onReplaySeed;
+  constructor(onReplay: (rec: JackpotRecord) => void) {
+    this.onReplay = onReplay;
     this.data = this.load();
 
     this.elClearBtn.addEventListener('click', () => {
@@ -62,14 +98,14 @@ export class HallOfFameUI {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-id]');
       if (!btn) return;
       const rec = this.data.jackpotRuns.find((r) => r.id === btn.dataset.replayId);
-      if (rec) this.onReplaySeed(rec.seed, rec.ticketCount, rec.mode);
+      if (rec) this.onReplay(rec);
     });
 
     this.elCurveSvg.addEventListener('click', (e) => {
       const dot = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-id]');
       if (!dot) return;
       const rec = this.data.jackpotRuns.find((r) => r.id === dot.dataset.replayId);
-      if (rec) this.onReplaySeed(rec.seed, rec.ticketCount, rec.mode);
+      if (rec) this.onReplay(rec);
     });
   }
 
@@ -77,14 +113,12 @@ export class HallOfFameUI {
     try {
       const raw = localStorage.getItem(HOF_STORAGE_KEY);
       if (!raw) return defaultData();
-      const parsed = JSON.parse(raw) as Partial<HallOfFameData>;
-      return {
-        jackpotRuns: Array.isArray(parsed.jackpotRuns) ? parsed.jackpotRuns : [],
-        lifetimesCount: Number(parsed.lifetimesCount) || 0,
-        lifetimeJackpots: Number(parsed.lifetimeJackpots) || 0,
-        bestBankrollDraws: Number(parsed.bestBankrollDraws) || 0,
-        bestBankrollSeed: Number(parsed.bestBankrollSeed) || 0,
-      };
+      const { data, migrated } = parseHallOfFameData(JSON.parse(raw));
+      if (migrated) {
+        this.data = data;
+        this.save();
+      }
+      return data;
     } catch {
       return defaultData();
     }
@@ -106,6 +140,7 @@ export class HallOfFameUI {
     jackpotNet: number;
     netBalance: number;
     mode: GameModeId;
+    replay: ReplayConfig;
   }): void {
     const p = params.ticketCount / JACKPOT_BASE_ODDS;
     const quantile = params.draws > 0 ? -Math.expm1(params.draws * Math.log1p(-p)) : 0;
@@ -126,6 +161,7 @@ export class HallOfFameUI {
         netBalance: params.netBalance,
         mode: params.mode,
         timestamp: Date.now(),
+        replay: params.replay,
       });
       if (this.data.jackpotRuns.length > 30) {
         this.data.jackpotRuns.length = 30;

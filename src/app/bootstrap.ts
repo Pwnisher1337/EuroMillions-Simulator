@@ -40,6 +40,32 @@ export function saveUiMode(mode: UiMode): void {
   }
 }
 
+/**
+ * Puts a store into exactly the state a replay config describes, whatever state
+ * it was in before. Used for replay links and Hall of Fame replays alike.
+ */
+export function applyReplayConfig(store: SimStore, cfg: ReplayConfig): void {
+  store.gameMode = cfg.mode;
+  store.applySwissTax = cfg.applySwissTax;
+  // Clear any custom Super-Star count first, then apply the replayed one.
+  store.enableSuperStar = false;
+  if (cfg.enableSuperStar && cfg.superStarCount) {
+    store.setSuperStarCount(cfg.superStarCount);
+  } else {
+    store.enableSuperStar = cfg.enableSuperStar;
+  }
+  if (cfg.bankrollStart) store.bankrollStart = cfg.bankrollStart;
+  if (cfg.sniperThreshold) store.sniperThreshold = cfg.sniperThreshold;
+  // Regenerates every ticket from the seed and drops current custom picks.
+  store.setMasterSeed(cfg.seed, true);
+  store.setTicketCount(cfg.ticketCount);
+  store.setRandomEachDraw(!!cfg.randomEachDraw);
+  if (!cfg.randomEachDraw && cfg.customTickets) {
+    store.applyCustomTickets(cfg.customTickets);
+  }
+  store.resetRunState(false);
+}
+
 export function hydrateStore(
   settings: SimSettings,
   initialReplay: ReplayConfig | null
@@ -47,24 +73,7 @@ export function hydrateStore(
   const store = new SimStore(initialReplay?.seed);
   store.etfAnnualReturn = settings.etfAnnualReturn;
   if (initialReplay) {
-    store.gameMode = initialReplay.mode;
-    store.applySwissTax = initialReplay.applySwissTax;
-    if (initialReplay.enableSuperStar && initialReplay.superStarCount) {
-      store.setSuperStarCount(initialReplay.superStarCount);
-    } else {
-      store.enableSuperStar = initialReplay.enableSuperStar;
-    }
-    if (initialReplay.bankrollStart) store.bankrollStart = initialReplay.bankrollStart;
-    if (initialReplay.sniperThreshold) {
-      store.sniperThreshold = initialReplay.sniperThreshold;
-    }
-    store.setTicketCount(initialReplay.ticketCount);
-    if (initialReplay.randomEachDraw) {
-      store.setRandomEachDraw(true);
-    } else if (initialReplay.customTickets) {
-      store.applyCustomTickets(initialReplay.customTickets);
-    }
-    store.resetRunState(false);
+    applyReplayConfig(store, initialReplay);
   } else {
     store.applySwissTax = settings.applySwissTax;
     store.setTicketCount(3);
